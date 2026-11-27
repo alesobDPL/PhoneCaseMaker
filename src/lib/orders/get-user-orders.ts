@@ -22,15 +22,18 @@ export async function getUserOrders(userId: string, db: PrismaClient = prisma): 
       amountCents: true,
       currency: true,
       Status: true,
-      configuration: {
-        select: { model: true, material: true, finish: true, color: true, croppedImageUrl: true },
-      },
+      model: true,
+      material: true,
+      finish: true,
+      color: true,
+      croppedImageUrl: true,
     },
   })
 
-  return orders.map(({ Status, currency, ...order }) => ({
+  return orders.map(({ Status, currency, model, material, finish, color, croppedImageUrl, ...order }) => ({
     ...order,
     currency: isCurrency(currency) ? currency : DEFAULT_CURRENCY,
     status: Status,
+    configuration: { model, material, finish, color, croppedImageUrl },
   }))
 }

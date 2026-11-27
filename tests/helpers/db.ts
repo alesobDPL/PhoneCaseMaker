@@ -41,13 +41,15 @@ export async function createOrder(
     ? await db.configuration.findUniqueOrThrow({ where: { id: overrides.configurationId } })
     : await createConfiguration()
   const currency = isCurrency(overrides.currency) ? overrides.currency : 'usd'
+  const { model, color, material, finish, imageUrl, croppedImageUrl } = configuration
+  const data = { model, color, material, finish, imageUrl, croppedImageUrl, ...overrides }
 
   return db.order.create({
     data: {
       userId,
       configurationId: configuration.id,
-      amountCents: calculatePrice(configuration, currency).amount,
-      ...overrides,
+      amountCents: calculatePrice(data, currency).amount,
+      ...data,
     },
   })
 }

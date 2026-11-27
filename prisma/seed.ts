@@ -1,5 +1,6 @@
 import { PrismaClient, type OrderStatus } from '@prisma/client'
 import { CURRENCIES } from '../src/config/currencies'
+import { snapshotFromConfiguration } from '../src/lib/orders/order-snapshot'
 import { calculatePrice } from '../src/lib/pricing'
 
 const prisma = new PrismaClient()
@@ -44,11 +45,14 @@ async function main() {
     for (const [index, age] of agesInDays.entries()) {
       const configuration = configurations[index % configurations.length]
       const currency = CURRENCIES[index % CURRENCIES.length]
+      const snapshot = snapshotFromConfiguration(configuration)
+      if (!snapshot) throw new Error(`Incomplete sample configuration ${configuration.id}`)
       await tx.order.create({
         data: {
           userId: users[index % users.length].id,
           configurationId: configuration.id,
-          amountCents: calculatePrice(configuration, currency).amount,
+          ...snapshot,
+          amountCents: calculatePrice(snapshot, currency).amount,
           currency,
           isPaid: true,
           isSample: true,

@@ -25,6 +25,56 @@ describe('checkout session', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
+  it('stores the six manufacturing fields and charges their price', async () => {
+    mockKindeUser(await createUser())
+    const snapshot = {
+      model: 'iphone13', color: 'rose', material: 'polycarbonate', finish: 'textured',
+      imageUrl: 'https://example.com/original.png', croppedImageUrl: 'https://example.com/crop.png',
+    } as const
+    const configuration = await createConfiguration(snapshot)
+    cookieStore.get.mockReturnValue({ value: 'clp' })
+
+    await createCheckoutSession({ configId: configuration.id, locale: 'es' })
+
+    const order = await db.order.findFirstOrThrow()
+    expect(order).toMatchObject({ ...snapshot, currency: 'clp' })
+    expect(order.amountCents).toBe(calculatePrice(order, 'clp').amount)
+  })
+
+  it.each([{ color: 'blue' }, { croppedImageUrl: 'https://example.com/new.png' }] as const)(
+    'creates another order at the same price after editing %o', async change => {
+      const user = await createUser()
+      mockKindeUser(user)
+      const configuration = await createConfiguration()
+      const input = { configId: configuration.id, locale: 'es' }
+      await createCheckoutSession(input)
+      const original = await db.order.findFirstOrThrow()
+      await db.configuration.update({ where: { id: configuration.id }, data: change })
+
+      await createCheckoutSession(input)
+
+      const orders = await db.order.findMany()
+      expect(orders).toHaveLength(2)
+      expect(orders.find(order => order.id === original.id)).toEqual(original)
+      const created = orders.find(order => order.id !== original.id)!
+      expect(created).toMatchObject({ ...change, currency: original.currency, amountCents: original.amountCents })
+      expect(stripe.checkout.sessions.create).toHaveBeenLastCalledWith(expect.objectContaining({
+        metadata: { orderId: created.id, userId: user.id },
+      }))
+    },
+  )
+
+  it.each(['model', 'color', 'material', 'finish', 'croppedImageUrl'] as const)(
+    'rejects a configuration missing %s before starting payment', async field => {
+      mockKindeUser(await createUser())
+      const configuration = await createConfiguration({ [field]: null })
+      await expect(createCheckoutSession({ configId: configuration.id, locale: 'es' }))
+        .resolves.toEqual({ error: 'incomplete' })
+      expect(await db.order.count()).toBe(0)
+      expect(stripe.checkout.sessions.create).not.toHaveBeenCalled()
+    },
+  )
+
   it('creates a new order and leaves the unpaid one intact when the currency changes', async () => {
     const user = await createUser()
     const configuration = await createConfiguration({ material: 'polycarbonate', finish: 'textured' })
@@ -164,7 +214,7 @@ describe('checkout session', () => {
 
   it.each([
     ['en', 'en', 'Custom iPhone Case'],
-    ['de', 'es', 'Funda de iPhone personalizada'],
+    ['es', 'es', 'Funda de iPhone personalizada'],
   ])('uses locale %s as %s in Stripe and return URLs', async (locale, expected, productName) => {
     const user = await createUser()
     const configuration = await createConfiguration()
@@ -196,9 +246,25 @@ describe('checkout session', () => {
 
   it('returns not_found for a missing configuration', async () => {
     mockKindeUser(await createUser())
-    await expect(createCheckoutSession({ configId: 'missing-configuration', locale: 'es' }))
+    await expect(createCheckoutSession({ configId: 'cmissingconfiguration0000', locale: 'es' }))
       .resolves.toEqual({ error: 'not_found' })
     expect(await db.order.count()).toBe(0)
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled()
+  })
+
+  it.each(['id', 'locale'])('rejects an invalid %s before querying for an order', async field => {
+    mockKindeUser(await createUser())
+    const configuration = await createConfiguration()
+    const lookup = vi.spyOn(db.configuration, 'findUnique')
+    const findOrder = vi.spyOn(db.order, 'findFirst')
+    const createOrder = vi.spyOn(db.order, 'create')
+    await expect(createCheckoutSession({
+      configId: field === 'id' ? 'invalid' : configuration.id,
+      locale: field === 'locale' ? 'de' : 'es',
+    })).resolves.toEqual({ error: 'not_found' })
+    expect(lookup).not.toHaveBeenCalled()
+    expect(findOrder).not.toHaveBeenCalled()
+    expect(createOrder).not.toHaveBeenCalled()
     expect(stripe.checkout.sessions.create).not.toHaveBeenCalled()
   })
 

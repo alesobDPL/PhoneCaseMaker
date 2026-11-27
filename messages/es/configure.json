@@ -84,6 +84,10 @@
     "productName": "Funda de iPhone personalizada"
   },
   "checkoutErrors": {
+    "incomplete": {
+      "title": "Tu diseño está incompleto",
+      "description": "Vuelve al paso de diseño, elige modelo, color, material y acabado, y guarda."
+    },
     "not_found": {
       "title": "No se encontró la configuración",
       "description": "Abre una configuración guardada o crea una nueva antes de pagar."

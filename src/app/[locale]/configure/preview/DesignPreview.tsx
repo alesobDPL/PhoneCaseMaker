@@ -14,7 +14,7 @@ import { ArrowRight, Check } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import React, { useEffect, useState } from 'react'
 import Confetti from "react-dom-confetti"
-import { createCheckoutSession } from './actions'
+import { createCheckoutSession, type CheckoutErrorCode } from './actions'
 import { useToast } from '@/hooks/use-toast'
 import LoginModal from '@/components/LoginModal'
 
@@ -29,11 +29,11 @@ const DesignPreview = ({ configuration, currency }: { configuration: Configurati
   useEffect(() => setShowConfetti(true))
 
   const tw = COLORS.find((supportedColor) => supportedColor.value === color)?.tw
-  const { label: modelLabel } = MODELS.options.find(({ value }) => value === model)!
+  const modelLabel = MODELS.options.find(({ value }) => value === model)?.label
   const prices = PRICE_LIST[currency]
   const total = calculatePrice({ material, finish }, currency).amount
 
-  function showCheckoutError(code: 'not_found' | 'invalid_currency' | 'stripe_error') {
+  function showCheckoutError(code: Exclude<CheckoutErrorCode, 'unauthenticated'>) {
     toast({
       title: t(`checkoutErrors.${code}.title`),
       description: t(`checkoutErrors.${code}.description`),
@@ -57,6 +57,7 @@ const DesignPreview = ({ configuration, currency }: { configuration: Configurati
           setIsLoginModalOpen(true)
           break
         case 'not_found':
+        case 'incomplete':
         case 'invalid_currency':
           showCheckoutError(error)
           break
@@ -95,7 +96,7 @@ const DesignPreview = ({ configuration, currency }: { configuration: Configurati
 
         <div className='mt-6 sm:col-span-9 sm:mt-0 md:row-end-1'>
           <h3 className='text-3xl font-bold tracking-tight text-gray-900'>
-            {t('preview.title', { model: modelLabel })}
+            {modelLabel ? t('preview.title', { model: modelLabel }) : t('checkoutErrors.incomplete.title')}
            </h3>
            <div className='mt-3 flex items-center gap-1.5 text-base'>
             <Check aria-hidden='true' className='h-4 w-4 text-green-500'/>

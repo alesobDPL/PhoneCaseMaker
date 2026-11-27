@@ -10,9 +10,10 @@ export async function getOrderSummary(orderId: string, userId: string) {
       isPaid: true,
       amountCents: true,
       currency: true,
-      configuration: {
-        select: { croppedImageUrl: true, model: true, material: true, finish: true },
-      },
+      croppedImageUrl: true,
+      model: true,
+      material: true,
+      finish: true,
       shippingAddress: {
         select: { name: true, street: true, city: true, state: true, postalCode: true, country: true },
       },
@@ -20,6 +21,10 @@ export async function getOrderSummary(orderId: string, userId: string) {
   })
 
   if (!order) notFound()
-  const { currency, ...summary } = order
-  return { ...summary, currency: isCurrency(currency) ? currency : DEFAULT_CURRENCY }
+  const { currency, croppedImageUrl, model, material, finish, ...summary } = order
+  return {
+    ...summary,
+    currency: isCurrency(currency) ? currency : DEFAULT_CURRENCY,
+    configuration: { croppedImageUrl, model, material, finish },
+  }
 }
