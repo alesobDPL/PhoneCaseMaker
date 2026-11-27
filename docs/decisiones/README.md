@@ -14,4 +14,4 @@ Una decisión reemplazada no se borra: se marca como **Reemplazada por ADR-NNN**
 | [ADR-002](ADR-002-multimoneda-lista-fija-unidad-menor.md) | Multimoneda con lista fija de precios y montos en unidad menor | Aprobado (2026-11-25) |
 | [ADR-003](ADR-003-verificacion-de-sesion.md) | Verificación de la sesión en el servidor | Aprobado (2026-11-25) |
 | [ADR-004](ADR-004-pedido-inmutable-en-monto-y-moneda.md) | Un pedido no cambia de monto ni de moneda después de crearse | Aprobado (2026-11-27) |
-| [ADR-005](ADR-005-configuracion-con-dueno-y-copia-en-pedido.md) | Cada configuración tiene un dueño y el pedido guarda una copia de lo que se fabrica | Propuesto (2026-11-27) |
+| [ADR-005](ADR-005-configuracion-con-dueno-y-copia-en-pedido.md) | Cada configuración tiene un dueño y el pedido guarda una copia de lo que se fabrica | Aprobado (2026-11-27) |

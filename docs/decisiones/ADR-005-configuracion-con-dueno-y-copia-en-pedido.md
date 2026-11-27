@@ -2,7 +2,7 @@
 
 [Decisiones](README.md) · [Inicio](../00-inicio.md)
 
-**Estado:** Propuesto (2026-11-27), pendiente de aprobación del propietario. Amplía [ADR-004](ADR-004-pedido-inmutable-en-monto-y-moneda.md) sin contradecirlo. No cambia [ADR-002](ADR-002-multimoneda-lista-fija-unidad-menor.md) ni [ADR-003](ADR-003-verificacion-de-sesion.md).
+**Estado:** Aprobado (2026-11-27) por el propietario. Amplía [ADR-004](ADR-004-pedido-inmutable-en-monto-y-moneda.md) sin contradecirlo. No cambia [ADR-002](ADR-002-multimoneda-lista-fija-unidad-menor.md) ni [ADR-003](ADR-003-verificacion-de-sesion.md).
 
 ## Contexto
 
