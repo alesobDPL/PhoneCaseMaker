@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { errors, expect, test as base, type Locator, type Page, type Route } from '@playwright/test'
 import { PrismaClient, type Configuration, type Order, type OrderStatus } from '@prisma/client'
 import { CURRENCIES, type Currency } from '@/config/currencies'
+import { snapshotFromConfiguration } from '@/lib/orders/order-snapshot'
 import { calculatePrice } from '@/lib/pricing'
 import enCommon from '../messages/en/common.json'
 import enConfigure from '../messages/en/configure.json'
@@ -80,12 +81,15 @@ export const test = base.extend<{
   },
 
   createOrder: async ({ configuration, prisma }, provide) => {
+    const snapshot = snapshotFromConfiguration(configuration)
+    if (!snapshot) throw new Error(`Incomplete fixture configuration ${configuration.id}`)
     await provide(async (user, currency, { isPaid = false, isSample = false, status } = {}) => {
       const order = await prisma.order.create({
         data: {
           userId: user.id,
           configurationId: configuration.id,
-          amountCents: calculatePrice(configuration, currency).amount,
+          ...snapshot,
+          amountCents: calculatePrice(snapshot, currency).amount,
           currency,
           isPaid,
           isSample,

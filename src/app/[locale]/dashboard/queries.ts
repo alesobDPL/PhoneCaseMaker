@@ -14,7 +14,10 @@ export async function getDashboardData(
       isPaid: true,
       ...(isAdmin(user, env) ? {} : { OR: [{ isSample: true }, { userId: user.id }] }),
     },
-    include: { user: { select: { email: true } }, configuration: true },
+    include: {
+      user: { select: { email: true } },
+      configuration: { select: { id: true, width: true, height: true } },
+    },
     orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
   })
 
@@ -43,6 +46,10 @@ export async function getDashboardData(
     revenue7dByCurrency,
     revenue30dByCurrency,
     countsByStatus,
-    orders: orders.map(order => ({ ...order, canUpdate: canUpdateOrder(user, order, env) })),
+    orders: orders.map(({ model, color, material, finish, imageUrl, croppedImageUrl, configuration, ...order }) => ({
+      ...order,
+      configuration: { ...configuration, model, color, material, finish, imageUrl, croppedImageUrl },
+      canUpdate: canUpdateOrder(user, order, env),
+    })),
   }
 }

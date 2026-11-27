@@ -1,31 +1,38 @@
 'use server'
 
 import { createTranslator } from 'next-intl'
+import { z } from 'zod'
 import { getSessionUser } from '@/lib/auth/session'
 import { PRICE_LIST } from '@/config/products'
 import { db } from '@/db'
-import { routing, type AppLocale } from '@/i18n/routing'
+import { routing } from '@/i18n/routing'
 import { getCurrencyPreference } from '@/lib/currency-preference'
+import { snapshotFromConfiguration } from '@/lib/orders/order-snapshot'
 import { calculatePrice } from '@/lib/pricing'
 import { stripe } from '@/lib/stripe'
 
-export type CheckoutErrorCode = 'unauthenticated' | 'not_found' | 'invalid_currency' | 'stripe_error'
+export type CheckoutErrorCode = 'unauthenticated' | 'not_found' | 'incomplete' | 'invalid_currency' | 'stripe_error'
 
-export async function createCheckoutSession({
-  configId,
-  locale: requestedLocale,
-}: { configId: string; locale: string }): Promise<{ url: string } | { error: CheckoutErrorCode }> {
+const checkoutInput = z.object({ configId: z.string().cuid(), locale: z.enum(routing.locales) })
+
+export async function createCheckoutSession(
+  input: { configId: string; locale: string },
+): Promise<{ url: string } | { error: CheckoutErrorCode }> {
+  const parsed = checkoutInput.safeParse(input)
+  if (!parsed.success) return { error: 'not_found' }
+  const { configId, locale } = parsed.data
   const user = await getSessionUser()
   if (!user) return { error: 'unauthenticated' }
 
   const configuration = await db.configuration.findUnique({ where: { id: configId } })
   if (!configuration) return { error: 'not_found' }
+  const snapshot = snapshotFromConfiguration(configuration)
+  if (!snapshot) return { error: 'incomplete' }
 
   const preferredCurrency = await getCurrencyPreference()
   if (!Object.hasOwn(PRICE_LIST, preferredCurrency)) return { error: 'invalid_currency' }
 
-  const { amount, currency } = calculatePrice(configuration, preferredCurrency)
-  const locale: AppLocale = routing.locales.find(locale => locale === requestedLocale) ?? routing.defaultLocale
+  const { amount, currency } = calculatePrice(snapshot, preferredCurrency)
   const { default: messages } = await import(`../../../../../messages/${locale}/configure.json`)
   const t = createTranslator({ locale, messages, namespace: 'checkout' })
 
@@ -36,6 +43,7 @@ export async function createCheckoutSession({
       isPaid: false,
       currency,
       amountCents: amount,
+      ...snapshot,
     },
     orderBy: { createdAt: 'desc' },
     select: { id: true },
@@ -43,7 +51,7 @@ export async function createCheckoutSession({
 
   if (!orderId) {
     const order = await db.order.create({
-      data: { amountCents: amount, currency, userId: user.id, configurationId: configuration.id },
+      data: { amountCents: amount, currency, userId: user.id, configurationId: configuration.id, ...snapshot },
       select: { id: true },
     })
     orderId = order.id
@@ -66,7 +74,7 @@ export async function createCheckoutSession({
           unit_amount: amount,
           product_data: {
             name: t('productName'),
-            images: [configuration.imageUrl],
+            images: [snapshot.imageUrl],
           },
         },
       }],

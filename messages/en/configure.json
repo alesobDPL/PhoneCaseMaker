@@ -84,6 +84,10 @@
     "productName": "Custom iPhone Case"
   },
   "checkoutErrors": {
+    "incomplete": {
+      "title": "Your design is incomplete",
+      "description": "Go back to the design step, choose model, color, material and finish, and save."
+    },
     "not_found": {
       "title": "Configuration not found",
       "description": "Open a saved configuration or create a new one before checking out."
