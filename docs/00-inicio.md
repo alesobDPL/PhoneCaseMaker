@@ -6,13 +6,13 @@ Configurador de fundas personalizadas: el usuario sube una imagen, la ajusta sob
 
 - **Fase:** terminado en producción (F6–F8 en `main` y desplegado el 2026-11-27; verificación pública básica hecha)
 - **Funcionalidad activa:** ninguna. F6 Idiomas ES/EN, F7 "Mis pedidos" y F8 Multimoneda terminadas: [spec](superpowers/specs/2026-11-25-idiomas-pedidos-multimoneda-design.md) y [plan](superpowers/plans/2026-11-25-idiomas-pedidos-multimoneda.md) **Aprobados** el 2026-11-25; [ADR-001](decisiones/ADR-001-idiomas-next-intl-prefijo-url.md), [ADR-002](decisiones/ADR-002-multimoneda-lista-fija-unidad-menor.md) y [ADR-003](decisiones/ADR-003-verificacion-de-sesion.md) aprobados.
-- **Lote en curso:** ninguno lanzado. Lote S1 (seguridad, E22 a E26, secuenciales): E22 lanzado a Codex. Pruebas del conjunto antes del merge: typecheck, lint (2 advertencias previas), unit 99, integración 45 y e2e 39 (2 `fixme` del estado de error de Mis pedidos).
+- **Lote en curso:** ninguno lanzado. Lote S1 (seguridad, E22 a E26, secuenciales): E22 integrado en `main` local (8921dcd, sin push ni despliegue); E23 pausado por cuota de Codex (vuelve a las 8:46 PM). Pruebas del conjunto antes del merge: typecheck, lint (2 advertencias previas), unit 99, integración 45 y e2e 39 (2 `fixme` del estado de error de Mis pedidos).
 - **Último avance:** compras de prueba en EUR y CLP (sandbox, webhook reproducido en local); merge a `main` (1d69aa9); migración `20261125120000_order_currency` aplicada en producción; push de `main` (cbb98ee) y despliegue en Vercel correcto; `/es`, `/en`, `/es/orders` (redirige al login sin datos) y `/es/configure/upload` responden en producción. Worktrees y ramas E7 a E19 eliminados.
 - **Bloqueos:** ninguno. Nota: con `next start` en local UploadThing falla (no alcanza localhost); usar `next dev`.
 - **Siguiente paso:**
   1. Opcional: compra de prueba en producción solo con el sí del propietario y claves de prueba; hoy el webhook real de Stripe en producción no se ha ejercitado con F6–F8.
   2. E20 (R2) y E21 (R6) integrados, publicados (push b25b520) y desplegados el 2026-11-27; `hreflang`, `x-default` y `metadataBase` verificados en producción. Sin migración. Worktrees y ramas eliminados. Mejora futura (fuera de alcance): limpiar pedidos sin pagar antiguos y expirar sesiones previas de Stripe ([ADR-004](decisiones/ADR-004-pedido-inmutable-en-monto-y-moneda.md)).
-  3. **Seguridad en producción (2026-11-27):** revisión con Opus y Codex, sin hallazgos críticos ni secretos versionados. Parches propuestos en el lote S1 (E22 a E26, secuenciales) y [ADR-005](decisiones/ADR-005-configuracion-con-dueno-y-copia-en-pedido.md) **Aprobado** (2026-11-27); E22 lanzado. Preguntas abiertas antes de E24 y E25 (cobro real y `DEMO_MODE`, `ADMIN_USER_ID`, `KINDE_AUDIENCE`, red npm para E24). Nada implementado.
+  3. **Seguridad en producción (2026-11-27):** revisión con Opus y Codex, sin hallazgos críticos ni secretos versionados. Parches propuestos en el lote S1 (E22 a E26, secuenciales) y [ADR-005](decisiones/ADR-005-configuracion-con-dueno-y-copia-en-pedido.md) **Aprobado** (2026-11-27); E22 (copia en el pedido) integrado en `main` local, sin push; E23 pausado por cuota con un commit parcial en su rama. Preguntas abiertas antes de E24 y E25 (cobro real y `DEMO_MODE`, `ADMIN_USER_ID`, `KINDE_AUDIENCE`, red npm para E24). La migración de E22 debe aplicarse en producción antes de desplegar su código.
   4. El enlace al tutorial del README **no se pondrá** (decisión del propietario).
 - **Última bitácora:** `privado/bitacora/2026-11-27-1500-f6-f8-e19-reintentar-integrado.md` (privada).
 
@@ -23,7 +23,9 @@ Configurador de fundas personalizadas: el usuario sube una imagen, la ajusta sob
 | E8 a E19 | 0 a 4 | integrados en `main` (merge 1d69aa9) y desplegados | — (worktrees y ramas eliminados) |
 | E20 pedido-por-moneda | — | integrado en `main` (c6f2fca) y desplegado | — (worktree y rama eliminados) |
 | E21 seo-hreflang | — | integrado en `main` (e205f7d) y desplegado | — (worktree y rama eliminados) |
-| E22 a E26 seguridad | S1 | listo (borrador revisado) | Propietario: aprobar ADR-005; lanzar en orden E22 → E26 |
+| E22 copia-en-pedido | S1 | integrado en `main` local (8921dcd) | Push y migración en producción: solo con sí del propietario |
+| E23 dueño-configuración | S1 | pausado por cuota | Relanzar con la misma cuenta (`.codex-2`) |
+| E24 a E26 seguridad | S1 | listo | Lanzar en orden tras integrar el anterior |
 
 E1 a E4 están integrados en `main`; E6 también (2026-11-25), ya publicado.
 
