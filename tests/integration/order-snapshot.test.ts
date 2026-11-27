@@ -12,13 +12,13 @@ beforeEach(resetDb)
 it('keeps the paid design in the summary, buyer history and admin dashboard', async () => {
   const configuration = await createConfiguration()
   const order = await createOrder({ configurationId: configuration.id })
-  const session = {
+  const session: Partial<Stripe.Checkout.Session> = {
     id: 'cs_test_snapshot',
     metadata: { orderId: order.id, userId: order.userId },
     amount_total: order.amountCents,
     currency: order.currency,
-  } as Stripe.Checkout.Session
-  expect(await handleCheckoutCompleted(session, db)).toBe('paid')
+  }
+  expect(await handleCheckoutCompleted(session as Stripe.Checkout.Session, db)).toBe('paid')
   await db.configuration.update({
     where: { id: configuration.id },
     data: {
