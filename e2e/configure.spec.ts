@@ -2,9 +2,20 @@ import enCommon from '../messages/en/common.json'
 import en from '../messages/en/configure.json'
 import esCommon from '../messages/es/common.json'
 import es from '../messages/es/configure.json'
+import { isValidOwnerToken, OWNER_COOKIE } from '../src/lib/configurations/owner-cookie'
 import { expect, test } from './fixtures'
 
 test.use({ locale: 'en-US' })
+
+test('issues a guest cookie on entry and preserves it across configurator languages', async ({ context, page }) => {
+  await page.goto('/configure/upload')
+  const cookie = (await context.cookies()).find(({ name }) => name === OWNER_COOKIE)
+  expect(isValidOwnerToken(cookie?.value)).toBe(true)
+  expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' })
+  await page.goto('/es/configure/upload')
+  const nextCookie = (await context.cookies()).find(({ name }) => name === OWNER_COOKIE)
+  expect(nextCookie?.value === cookie?.value).toBe(true)
+})
 
 test.describe('Spanish configurator', () => {
   test.use({ locale: 'es-CL' })

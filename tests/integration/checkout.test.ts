@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type Stripe from 'stripe'
 import { db } from '@/db'
 import { handleCheckoutCompleted } from '@/lib/orders/handle-checkout-completed'
+import { hashOwnerToken } from '@/lib/configurations/owner'
+import { newOwnerToken, OWNER_COOKIE } from '@/lib/configurations/owner-cookie'
 import { calculatePrice } from '@/lib/pricing'
 import { stripe } from '@/lib/stripe'
 import { createConfiguration, createOrder, createUser, resetDb } from '../helpers/db'
@@ -26,12 +28,13 @@ describe('checkout session', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('stores the six manufacturing fields and charges their price', async () => {
-    mockKindeUser(await createUser())
+    const user = await createUser()
+    mockKindeUser(user)
     const snapshot = {
       model: 'iphone13', color: 'rose', material: 'polycarbonate', finish: 'textured',
       imageUrl: 'https://example.com/original.png', croppedImageUrl: 'https://example.com/crop.png',
     } as const
-    const configuration = await createConfiguration(snapshot)
+    const configuration = await createConfiguration({ userId: user.id, ...snapshot })
     cookieStore.get.mockReturnValue({ value: 'clp' })
 
     await createCheckoutSession({ configId: configuration.id, locale: 'es' })
@@ -45,7 +48,7 @@ describe('checkout session', () => {
     'creates another order at the same price after editing %o', async change => {
       const user = await createUser()
       mockKindeUser(user)
-      const configuration = await createConfiguration()
+      const configuration = await createConfiguration({ userId: user.id })
       const input = { configId: configuration.id, locale: 'es' }
       await createCheckoutSession(input)
       const original = await db.order.findFirstOrThrow()
@@ -66,8 +69,9 @@ describe('checkout session', () => {
 
   it.each(['model', 'color', 'material', 'finish', 'croppedImageUrl'] as const)(
     'rejects a configuration missing %s before starting payment', async field => {
-      mockKindeUser(await createUser())
-      const configuration = await createConfiguration({ [field]: null })
+      const user = await createUser()
+      mockKindeUser(user)
+      const configuration = await createConfiguration({ userId: user.id, [field]: null })
       await expect(createCheckoutSession({ configId: configuration.id, locale: 'es' }))
         .resolves.toEqual({ error: 'incomplete' })
       expect(await db.order.count()).toBe(0)
@@ -77,7 +81,7 @@ describe('checkout session', () => {
 
   it('creates a new order and leaves the unpaid one intact when the currency changes', async () => {
     const user = await createUser()
-    const configuration = await createConfiguration({ material: 'polycarbonate', finish: 'textured' })
+    const configuration = await createConfiguration({ userId: user.id, material: 'polycarbonate', finish: 'textured' })
     const original = await createOrder({ userId: user.id, configurationId: configuration.id, currency: 'usd' })
     mockKindeUser(user)
     cookieStore.get.mockReturnValue({ value: 'eur' })
@@ -105,7 +109,7 @@ describe('checkout session', () => {
     ['no cookie', undefined],
   ] as const)('reuses an unpaid order unchanged with the same currency and amount (%s)', async (_label, cookie) => {
     const user = await createUser()
-    const configuration = await createConfiguration({ material: 'polycarbonate', finish: 'textured' })
+    const configuration = await createConfiguration({ userId: user.id, material: 'polycarbonate', finish: 'textured' })
     await createOrder({ configurationId: configuration.id })
     await createOrder({ userId: user.id })
     const order = await createOrder({ userId: user.id, configurationId: configuration.id, currency: 'usd' })
@@ -124,7 +128,7 @@ describe('checkout session', () => {
 
   it('creates a new order at the current price when the unpaid one has a different amount', async () => {
     const user = await createUser()
-    const configuration = await createConfiguration({ material: 'polycarbonate', finish: 'textured' })
+    const configuration = await createConfiguration({ userId: user.id, material: 'polycarbonate', finish: 'textured' })
     const current = calculatePrice(configuration, 'usd').amount
     const stale = await createOrder({
       userId: user.id, configurationId: configuration.id, currency: 'usd', amountCents: current + 100,
@@ -147,7 +151,7 @@ describe('checkout session', () => {
 
   it('marks the first order paid when its Stripe session is paid after switching currency', async () => {
     const user = await createUser()
-    const configuration = await createConfiguration({ material: 'polycarbonate', finish: 'textured' })
+    const configuration = await createConfiguration({ userId: user.id, material: 'polycarbonate', finish: 'textured' })
     const first = await createOrder({ userId: user.id, configurationId: configuration.id, currency: 'usd' })
     mockKindeUser(user)
     cookieStore.get.mockReturnValue({ value: 'eur' })
@@ -169,7 +173,7 @@ describe('checkout session', () => {
 
   it('creates a new order when the previous one is paid', async () => {
     const user = await createUser()
-    const configuration = await createConfiguration()
+    const configuration = await createConfiguration({ userId: user.id })
     const paid = await createOrder({ userId: user.id, configurationId: configuration.id, isPaid: true })
     mockKindeUser(user)
 
@@ -189,7 +193,7 @@ describe('checkout session', () => {
     ['xyz', 'usd', 2200],
   ] as const)('uses the %s cookie to charge %s %i using card only', async (cookie, currency, amount) => {
     const user = await createUser()
-    const configuration = await createConfiguration({ material: 'polycarbonate', finish: 'textured' })
+    const configuration = await createConfiguration({ userId: user.id, material: 'polycarbonate', finish: 'textured' })
     mockKindeUser(user)
     cookieStore.get.mockReturnValue({ value: cookie })
 
@@ -217,7 +221,7 @@ describe('checkout session', () => {
     ['es', 'es', 'Funda de iPhone personalizada'],
   ])('uses locale %s as %s in Stripe and return URLs', async (locale, expected, productName) => {
     const user = await createUser()
-    const configuration = await createConfiguration()
+    const configuration = await createConfiguration({ userId: user.id })
     mockKindeUser(user)
 
     await createCheckoutSession({ configId: configuration.id, locale })
@@ -235,6 +239,38 @@ describe('checkout session', () => {
     }))
   })
 
+  it.each(['different cookie', 'already claimed'])('rejects another owner (%s) before payment', async reason => {
+    const token = newOwnerToken()
+    const user = await createUser()
+    const configuration = await createConfiguration({
+      guestTokenHash: hashOwnerToken(token),
+      userId: reason === 'already claimed' ? (await createUser()).id : null,
+    })
+    mockKindeUser(user)
+    const supplied = reason === 'already claimed' ? token : newOwnerToken()
+    cookieStore.get.mockImplementation(name => name === OWNER_COOKIE ? { value: supplied } : undefined)
+
+    await expect(createCheckoutSession({ configId: configuration.id, locale: 'es' }))
+      .resolves.toEqual({ error: 'not_found' })
+    expect(await db.configuration.findUniqueOrThrow({ where: { id: configuration.id } })).toEqual(configuration)
+    expect(await db.order.count()).toBe(0)
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled()
+  })
+
+  it('claims an owned guest configuration when creating the order', async () => {
+    const token = newOwnerToken()
+    const configuration = await createConfiguration({ guestTokenHash: hashOwnerToken(token) })
+    const user = await createUser()
+    mockKindeUser(user)
+    cookieStore.get.mockImplementation(name => name === OWNER_COOKIE ? { value: token } : undefined)
+
+    await expect(createCheckoutSession({ configId: configuration.id, locale: 'en' }))
+      .resolves.toEqual({ url: 'https://checkout.stripe.com/test' })
+    expect(await db.configuration.findUniqueOrThrow({ where: { id: configuration.id } }))
+      .toMatchObject({ userId: user.id })
+    expect(await db.order.findFirstOrThrow()).toMatchObject({ userId: user.id, configurationId: configuration.id })
+  })
+
   it('returns unauthenticated when not logged in', async () => {
     const configuration = await createConfiguration()
     await expect(createCheckoutSession({ configId: configuration.id, locale: 'es' }))
@@ -245,7 +281,8 @@ describe('checkout session', () => {
   })
 
   it('returns not_found for a missing configuration', async () => {
-    mockKindeUser(await createUser())
+    const user = await createUser()
+    mockKindeUser(user)
     await expect(createCheckoutSession({ configId: 'cmissingconfiguration0000', locale: 'es' }))
       .resolves.toEqual({ error: 'not_found' })
     expect(await db.order.count()).toBe(0)
@@ -253,8 +290,9 @@ describe('checkout session', () => {
   })
 
   it.each(['id', 'locale'])('rejects an invalid %s before querying for an order', async field => {
-    mockKindeUser(await createUser())
-    const configuration = await createConfiguration()
+    const user = await createUser()
+    mockKindeUser(user)
+    const configuration = await createConfiguration({ userId: user.id })
     const lookup = vi.spyOn(db.configuration, 'findUnique')
     const findOrder = vi.spyOn(db.order, 'findFirst')
     const createOrder = vi.spyOn(db.order, 'create')
@@ -269,8 +307,9 @@ describe('checkout session', () => {
   })
 
   it('returns stripe_error when Stripe rejects the session', async () => {
-    mockKindeUser(await createUser())
-    const configuration = await createConfiguration()
+    const user = await createUser()
+    mockKindeUser(user)
+    const configuration = await createConfiguration({ userId: user.id })
     vi.mocked(stripe.checkout.sessions.create).mockRejectedValueOnce(new Error('Stripe unavailable'))
 
     await expect(createCheckoutSession({ configId: configuration.id, locale: 'es' }))
@@ -278,8 +317,9 @@ describe('checkout session', () => {
   })
 
   it('returns stripe_error when Stripe provides no checkout URL', async () => {
-    mockKindeUser(await createUser())
-    const configuration = await createConfiguration()
+    const user = await createUser()
+    mockKindeUser(user)
+    const configuration = await createConfiguration({ userId: user.id })
     vi.mocked(stripe.checkout.sessions.create).mockResolvedValueOnce({
       url: null,
     } as Stripe.Response<Stripe.Checkout.Session>)
