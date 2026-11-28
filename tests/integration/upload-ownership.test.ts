@@ -1,5 +1,7 @@
 import { mockKindeUser } from '../helpers/auth'
+import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ourFileRouter } from '@/app/api/uploadthing/core'
 import { db } from '@/db'
 import { completeUpload, prepareUpload } from '@/lib/configurations/handle-upload'
 import { hashOwnerToken } from '@/lib/configurations/owner'
@@ -17,6 +19,14 @@ const png = Buffer.from(
   'base64',
 )
 
+const file = { name: 'new.png', type: 'image/png', size: png.length }
+const { imageUploader } = ourFileRouter
+function runMiddleware(input: { configId?: string }, files = [file]) {
+  return imageUploader.middleware({
+    req: new NextRequest('https://example.com/api/uploadthing'), res: undefined, event: undefined, input, files,
+  })
+}
+
 describe('upload ownership', () => {
   beforeEach(async () => {
     await resetDb()
@@ -26,14 +36,38 @@ describe('upload ownership', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('allows only PNG, JPEG and WebP up to 4 MB each', () => {
+    const limit = { maxFileSize: '4MB', maxFileCount: 1 }
+    expect(imageUploader.routerConfig).toEqual({
+      'image/png': limit, 'image/jpeg': limit, 'image/webp': limit,
+    })
+  })
+
+  it('rejects two different MIME types in the same upload', async () => {
+    await expect(runMiddleware({}, [file, { ...file, type: 'image/jpeg', name: 'new.jpg' }]))
+      .rejects.toMatchObject({ code: 'BAD_REQUEST' })
+  })
+
+  it.each(['oversized', 'unreadable'])('rejects an %s image before creating a configuration', async kind => {
+    const data = kind === 'oversized' ? Buffer.from(png) : Buffer.from('GIF89a')
+    if (kind === 'oversized') data.writeUInt32BE(10001, 16)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(data)))
+    const metadata = await prepareUpload({})
+    await expect(completeUpload(metadata, url)).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    expect(await db.configuration.count()).toBe(0)
+  })
+
   it.each([true, false])('creates the configuration from callback metadata (signed in=%s)', async signedIn => {
     const user = signedIn ? await createUser() : null
     mockKindeUser(user)
-    const metadata = await prepareUpload({})
+    const metadata = await runMiddleware({})
     expect(metadata).toEqual({ configId: null, userId: user?.id ?? null, ownerTokenHash })
     mockKindeUser(null)
     cookieStore.get.mockReturnValue(undefined)
-    const { configId } = await completeUpload(metadata, url)
+    const { configId } = await imageUploader.onUploadComplete({
+      metadata,
+      file: { ...file, key: 'image-key', customId: null, url, ufsUrl: url, appUrl: url, fileHash: 'image-hash' },
+    })
     expect(await db.configuration.findUniqueOrThrow({ where: { id: configId } }))
       .toMatchObject({ userId: user?.id ?? null, guestTokenHash: ownerTokenHash, imageUrl: url, width: 1, height: 1 })
   })
@@ -64,7 +98,7 @@ describe('upload ownership', () => {
       const other = await createUser()
       await db.configuration.update({ where: { id: configuration.id }, data: { userId: other.id } })
     }
-    await expect(prepareUpload(input)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(runMiddleware(input)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(completeUpload(metadata, url)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect((await db.configuration.findUniqueOrThrow({ where: { id: configuration.id } })).croppedImageUrl)
       .toBe(configuration.croppedImageUrl)

@@ -1,7 +1,8 @@
-import sharp from 'sharp'
 import { UploadThingError } from 'uploadthing/server'
 import { db } from '@/db'
+import { readImageDimensions } from '@/lib/image-dimensions'
 import { editableWhere, getConfigurationOwner } from './owner'
+import { checkUploadQuota } from './upload-quota'
 
 type UploadMetadata = {
   configId: string | null
@@ -13,6 +14,7 @@ export async function prepareUpload({ configId }: { configId?: string }): Promis
   const owner = await getConfigurationOwner()
   if (configId === undefined) {
     if (!owner.tokenHash) throw new UploadThingError({ code: 'FORBIDDEN' })
+    await checkUploadQuota(owner.tokenHash, new Date())
   } else {
     const configuration = await db.configuration.findUnique({
       where: { id: configId, ...editableWhere(owner) },
@@ -25,11 +27,16 @@ export async function prepareUpload({ configId }: { configId?: string }): Promis
 
 export async function completeUpload({ configId, userId, ownerTokenHash }: UploadMetadata, url: string) {
   const response = await fetch(url)
-  const { width, height } = await sharp(await response.arrayBuffer()).metadata()
+  const dimensions = readImageDimensions(new Uint8Array(await response.arrayBuffer()))
+  if (!dimensions || dimensions.width < 1 || dimensions.height < 1 ||
+      dimensions.width > 10000 || dimensions.height > 10000) {
+    throw new UploadThingError({ code: 'BAD_REQUEST' })
+  }
+  const { width, height } = dimensions
 
   if (configId === null) {
     const configuration = await db.configuration.create({
-      data: { userId, guestTokenHash: ownerTokenHash, imageUrl: url, width: width || 500, height: height || 500 },
+      data: { userId, guestTokenHash: ownerTokenHash, imageUrl: url, width, height },
       select: { id: true },
     })
     return { configId: configuration.id }
