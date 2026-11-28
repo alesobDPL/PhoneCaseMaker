@@ -1,10 +1,10 @@
 import { isCurrency, type Currency } from '@/config/currencies'
 import { db } from '@/db'
-import { canUpdateOrder, canViewDashboard, isAdmin, type AuthzEnv } from '@/lib/authz'
+import { canUpdateOrder, canViewDashboard, isAdmin, type AuthzEnv, type DashboardUser } from '@/lib/authz'
 import type { OrderStatus } from '@prisma/client'
 
 export async function getDashboardData(
-  user: { id: string; email?: string | null },
+  user: DashboardUser,
   env: AuthzEnv,
 ) {
   if (!canViewDashboard(user, env)) throw new Error('Unauthorized')

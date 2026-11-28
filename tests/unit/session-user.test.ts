@@ -23,6 +23,7 @@ const clientId = 'test-client'
 const user = {
   id: 'test-user',
   email: 'member@example.test',
+  email_verified: true,
   given_name: 'Casey',
   family_name: 'Smith',
   picture: 'https://images.example/avatar',
@@ -100,6 +101,19 @@ it('reads configuration each time and reuses the JWKS per issuer', async () => {
   expect(createRemoteJWKSet).toHaveBeenCalledExactlyOnceWith(
     new URL(otherIssuer + '/.well-known/jwks.json'),
   )
+})
+
+it('warns once in production when verifying sessions without an access token audience', async () => {
+  await setSessionCookies()
+  vi.stubEnv('NODE_ENV', 'production')
+  vi.stubEnv('KINDE_AUDIENCE', 'https://api.example')
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await getSessionUser()
+  expect(warn).not.toHaveBeenCalled()
+  vi.stubEnv('KINDE_AUDIENCE', undefined)
+  await expect(getSessionUser()).resolves.not.toBeNull()
+  await expect(getSessionUser()).resolves.not.toBeNull()
+  expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('KINDE_AUDIENCE'))
 })
 
 it('returns null and logs a diagnostic when required configuration is absent', async () => {

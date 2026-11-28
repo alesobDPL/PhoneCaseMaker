@@ -3,6 +3,7 @@ import { jwtVerify, type JWTVerifyGetKey, type JWTVerifyOptions } from 'jose'
 export type SessionUser = {
   id: string
   email: string | null
+  email_verified: boolean
   given_name: string | null
   family_name: string | null
   picture: string | null
@@ -36,6 +37,7 @@ export async function verifySessionTokens(
     return {
       id: id.sub,
       email: typeof id.email === 'string' ? id.email : null,
+      email_verified: id.email_verified === true,
       given_name: typeof id.given_name === 'string' ? id.given_name : null,
       family_name: typeof id.family_name === 'string' ? id.family_name : null,
       picture: typeof id.picture === 'string' ? id.picture : null,

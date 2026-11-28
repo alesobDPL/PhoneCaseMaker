@@ -11,6 +11,7 @@ export function mockKindeUser(user: { id: string; email: string } | null): void 
   session.user = user === null ? null : {
     id: user.id,
     email: user.email,
+    email_verified: false,
     given_name: null,
     family_name: null,
     picture: null,

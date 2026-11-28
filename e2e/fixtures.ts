@@ -19,7 +19,7 @@ export const languages = [
 export const CURRENCY_COOKIE = 'CURRENCY'
 
 type CommonMessages = typeof esCommon
-type UserDetails = Omit<TestUser, 'id' | 'email'> & { email?: string }
+type UserDetails = Partial<TestUser>
 type PricedOrder = Order & { currency: Currency }
 type OrderOptions = { isPaid?: boolean; isSample?: boolean; status?: OrderStatus }
 
@@ -62,8 +62,7 @@ export const test = base.extend<{
   createUser: async ({ prisma }, provide) => {
     const userIds: string[] = []
     try {
-      await provide(async ({ givenName, familyName, email } = {}) => {
-        const id = `e2e-${randomUUID()}`
+      await provide(async ({ id = `e2e-${randomUUID()}`, givenName, familyName, email } = {}) => {
         const user = { id, email: email ?? `${id}@example.com`, givenName, familyName }
         await prisma.user.create({ data: { id: user.id, email: user.email } })
         userIds.push(id)

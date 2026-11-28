@@ -1,27 +1,36 @@
-export type AuthzEnv = { adminEmail?: string; demoMode: boolean }
+export type AuthzEnv = { adminUserId?: string; adminEmail?: string; demoMode: boolean }
 
-type DashboardUser = { email?: string | null } | null
+export type DashboardUser = { id: string; email?: string | null; email_verified?: boolean }
+const serverProcess = process as NodeJS.Process & { warnedAdminEmailFallback?: boolean }
 
 export function getAuthzEnv(): AuthzEnv {
+  const adminUserId = process.env.ADMIN_USER_ID?.trim() || undefined
+  const adminEmail = process.env.ADMIN_EMAIL
+  if (process.env.NODE_ENV === 'production' && !adminUserId && adminEmail && !serverProcess.warnedAdminEmailFallback) {
+    serverProcess.warnedAdminEmailFallback = true
+    console.warn('ADMIN_USER_ID is missing. Administrator access uses ADMIN_EMAIL with a verified email.')
+  }
   return {
-    adminEmail: process.env.ADMIN_EMAIL,
+    adminUserId,
+    adminEmail,
     demoMode: process.env.DEMO_MODE === 'true',
   }
 }
 
-export function isAdmin(user: DashboardUser, env: AuthzEnv): boolean {
-  return Boolean(env.adminEmail && user?.email === env.adminEmail)
+export function isAdmin(user: DashboardUser | null, env: AuthzEnv): boolean {
+  if (env.adminUserId !== undefined) return user?.id === env.adminUserId
+  return Boolean(env.adminEmail && user?.email_verified === true &&
+    user.email?.toLowerCase() === env.adminEmail.toLowerCase())
 }
 
-export function canViewDashboard(user: DashboardUser, env: AuthzEnv): boolean {
+export function canViewDashboard(user: DashboardUser | null, env: AuthzEnv): boolean {
   return user !== null && (isAdmin(user, env) || env.demoMode)
 }
 
 export function canUpdateOrder(
-  user: { id: string; email?: string | null } | null,
-  order: { userId: string; isSample: boolean },
+  user: DashboardUser | null,
+  order: { userId: string; isSample: boolean; isPaid: boolean },
   env: AuthzEnv,
 ): boolean {
-  if (!user || order.isSample || !canViewDashboard(user, env)) return false
-  return isAdmin(user, env) || order.userId === user.id
+  return isAdmin(user, env) && !order.isSample && order.isPaid
 }
