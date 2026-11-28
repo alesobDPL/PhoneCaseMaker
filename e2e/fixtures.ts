@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { errors, expect, test as base, type Locator, type Page, type Route } from '@playwright/test'
 import { PrismaClient, type Configuration, type Order, type OrderStatus } from '@prisma/client'
 import { CURRENCIES, type Currency } from '@/config/currencies'
+import { isValidOwnerToken, OWNER_COOKIE } from '@/lib/configurations/owner-cookie'
 import { snapshotFromConfiguration } from '@/lib/orders/order-snapshot'
 import { calculatePrice } from '@/lib/pricing'
 import enCommon from '../messages/en/common.json'
@@ -37,9 +38,11 @@ export const test = base.extend<{
   createOrder: (user: TestUser, currency: Currency, options?: OrderOptions) => Promise<PricedOrder>
   createPaidOrders: (user: TestUser, options?: { isSample?: boolean }) => Promise<PricedOrder[]>
 }>({
-  configurationId: async ({}, provide) => {
+  configurationId: async ({ context }, provide) => {
     const id = process.env.E2E_CONFIGURATION_ID
-    if (!id) throw new Error('Missing configuration from Playwright globalSetup')
+    const token = process.env.E2E_CONFIG_OWNER_TOKEN
+    if (!id || !isValidOwnerToken(token)) throw new Error('Missing configuration from Playwright globalSetup')
+    await context.addCookies([{ name: OWNER_COOKIE, value: token, domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }])
     await provide(id)
   },
 

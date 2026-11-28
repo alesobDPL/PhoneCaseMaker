@@ -2,7 +2,7 @@
 
 import { createTranslator } from 'next-intl'
 import { z } from 'zod'
-import { getSessionUser } from '@/lib/auth/session'
+import { getConfigurationOwner, ownerWhere } from '@/lib/configurations/owner'
 import { PRICE_LIST } from '@/config/products'
 import { db } from '@/db'
 import { routing } from '@/i18n/routing'
@@ -21,10 +21,11 @@ export async function createCheckoutSession(
   const parsed = checkoutInput.safeParse(input)
   if (!parsed.success) return { error: 'not_found' }
   const { configId, locale } = parsed.data
-  const user = await getSessionUser()
-  if (!user) return { error: 'unauthenticated' }
+  const owner = await getConfigurationOwner()
+  const { userId } = owner
+  if (!userId) return { error: 'unauthenticated' }
 
-  const configuration = await db.configuration.findUnique({ where: { id: configId } })
+  const configuration = await db.configuration.findUnique({ where: { id: configId, ...ownerWhere(owner) } })
   if (!configuration) return { error: 'not_found' }
   const snapshot = snapshotFromConfiguration(configuration)
   if (!snapshot) return { error: 'incomplete' }
@@ -32,13 +33,21 @@ export async function createCheckoutSession(
   const preferredCurrency = await getCurrencyPreference()
   if (!Object.hasOwn(PRICE_LIST, preferredCurrency)) return { error: 'invalid_currency' }
 
+  if (configuration.userId === null) {
+    const { count } = await db.configuration.updateMany({
+      where: { id: configId, userId: null, guestTokenHash: owner.tokenHash },
+      data: { userId },
+    })
+    if (count === 0) return { error: 'not_found' }
+  }
+
   const { amount, currency } = calculatePrice(snapshot, preferredCurrency)
   const { default: messages } = await import(`../../../../../messages/${locale}/configure.json`)
   const t = createTranslator({ locale, messages, namespace: 'checkout' })
 
   let orderId = (await db.order.findFirst({
     where: {
-      userId: user.id,
+      userId,
       configurationId: configuration.id,
       isPaid: false,
       currency,
@@ -51,7 +60,7 @@ export async function createCheckoutSession(
 
   if (!orderId) {
     const order = await db.order.create({
-      data: { amountCents: amount, currency, userId: user.id, configurationId: configuration.id, ...snapshot },
+      data: { amountCents: amount, currency, userId, configurationId: configuration.id, ...snapshot },
       select: { id: true },
     })
     orderId = order.id
@@ -66,7 +75,7 @@ export async function createCheckoutSession(
       mode: 'payment',
       payment_method_types: ['card'],
       shipping_address_collection: { allowed_countries: ['CL', 'US', 'DE'] },
-      metadata: { userId: user.id, orderId },
+      metadata: { userId, orderId },
       line_items: [{
         quantity: 1,
         price_data: {

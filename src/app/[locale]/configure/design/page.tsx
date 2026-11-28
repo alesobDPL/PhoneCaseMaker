@@ -1,13 +1,15 @@
 import { db } from '@/db'
+import { getConfigurationOwner, ownerWhere } from '@/lib/configurations/owner'
 import { getCurrencyPreference } from '@/lib/currency-preference'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import DesignConfigurator from './DesignConfigurator'
 
 interface PageProps {
+  params: Promise<{ locale: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
-const Page = async ({ searchParams }: PageProps) => {
+const Page = async ({ params, searchParams }: PageProps) => {
 
   const { id } = await searchParams;
 
@@ -15,12 +17,22 @@ const Page = async ({ searchParams }: PageProps) => {
     return notFound();
   }
 
+  const owner = await getConfigurationOwner()
   const configuration = await db.configuration.findUnique({
-    where: { id },
+    where: { id, ...ownerWhere(owner) },
+    select: {
+      id: true, imageUrl: true, width: true, height: true,
+      Order: { where: { isPaid: true }, select: { id: true }, take: 1 },
+    },
   });
 
   if (!configuration) {
     return notFound();
+  }
+
+  if (configuration.Order.length > 0) {
+    const { locale } = await params
+    redirect(`/${locale}/configure/preview?id=${encodeURIComponent(configuration.id)}`)
   }
 
   const { imageUrl, width, height } = configuration;

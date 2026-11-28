@@ -1,4 +1,5 @@
 import { db } from '@/db'
+import { getConfigurationOwner, ownerWhere } from '@/lib/configurations/owner'
 import { getCurrencyPreference } from '@/lib/currency-preference'
 import { notFound } from 'next/navigation'
 import DesignPreview from './DesignPreview'
@@ -15,8 +16,9 @@ const Page = async ({ searchParams }: PageProps) => {
     return notFound()
   }
 
+  const owner = await getConfigurationOwner()
   const configuration = await db.configuration.findUnique({
-    where: { id },
+    where: { id, ...ownerWhere(owner) },
   })
 
   if(!configuration) {
