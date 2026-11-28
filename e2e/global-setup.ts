@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { PrismaClient } from '@prisma/client'
+import { newOwnerToken } from '../src/lib/configurations/owner-cookie'
 
 export default async function globalSetup() {
   // Use Node directly so migration deployment also works on Windows.
@@ -11,8 +13,10 @@ export default async function globalSetup() {
   const prisma = new PrismaClient()
   let configurationId: string
   try {
+    const token = newOwnerToken()
     const configuration = await prisma.configuration.create({
       data: {
+        guestTokenHash: createHash('sha256').update(token).digest('hex'),
         width: 500,
         height: 500,
         imageUrl: '/samples/case-2.png',
@@ -25,6 +29,7 @@ export default async function globalSetup() {
     })
     configurationId = configuration.id
     process.env.E2E_CONFIGURATION_ID = configurationId
+    process.env.E2E_CONFIG_OWNER_TOKEN = token
   } finally {
     await prisma.$disconnect()
   }
@@ -36,6 +41,7 @@ export default async function globalSetup() {
     } finally {
       await cleanup.$disconnect()
       delete process.env.E2E_CONFIGURATION_ID
+      delete process.env.E2E_CONFIG_OWNER_TOKEN
     }
   }
 }

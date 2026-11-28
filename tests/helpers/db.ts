@@ -16,7 +16,7 @@ export async function createUser(email?: string): Promise<User> {
 }
 
 export async function createConfiguration(
-  overrides: Partial<Prisma.ConfigurationCreateInput> = {},
+  overrides: Partial<Prisma.ConfigurationUncheckedCreateInput> = {},
 ): Promise<Configuration> {
   return db.configuration.create({
     data: {
