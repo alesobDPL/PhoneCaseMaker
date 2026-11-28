@@ -20,8 +20,9 @@ const png = Buffer.from(
 )
 
 const file = { name: 'new.png', type: 'image/png', size: png.length }
+const { imageUploader } = ourFileRouter
 function runMiddleware(input: { configId?: string }, files = [file]) {
-  return ourFileRouter.imageUploader._def.middleware({
+  return imageUploader.middleware({
     req: new NextRequest('https://example.com/api/uploadthing'), res: undefined, event: undefined, input, files,
   })
 }
@@ -37,7 +38,7 @@ describe('upload ownership', () => {
 
   it('allows only PNG, JPEG and WebP up to 4 MB each', () => {
     const limit = { maxFileSize: '4MB', maxFileCount: 1 }
-    expect(ourFileRouter.imageUploader._def.routerConfig).toEqual({
+    expect(imageUploader.routerConfig).toEqual({
       'image/png': limit, 'image/jpeg': limit, 'image/webp': limit,
     })
   })
@@ -59,11 +60,14 @@ describe('upload ownership', () => {
   it.each([true, false])('creates the configuration from callback metadata (signed in=%s)', async signedIn => {
     const user = signedIn ? await createUser() : null
     mockKindeUser(user)
-    const metadata = await prepareUpload({})
+    const metadata = await runMiddleware({})
     expect(metadata).toEqual({ configId: null, userId: user?.id ?? null, ownerTokenHash })
     mockKindeUser(null)
     cookieStore.get.mockReturnValue(undefined)
-    const { configId } = await completeUpload(metadata, url)
+    const { configId } = await imageUploader.onUploadComplete({
+      metadata,
+      file: { ...file, key: 'image-key', customId: null, url, ufsUrl: url, appUrl: url, fileHash: 'image-hash' },
+    })
     expect(await db.configuration.findUniqueOrThrow({ where: { id: configId } }))
       .toMatchObject({ userId: user?.id ?? null, guestTokenHash: ownerTokenHash, imageUrl: url, width: 1, height: 1 })
   })

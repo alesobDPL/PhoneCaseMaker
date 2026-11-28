@@ -11,7 +11,7 @@ describe('getUploadErrorKey', () => {
   })
 
   it.each([
-    ['an upload quota rejection', { code: 'TOO_MANY_REQUESTS' }],
+    ['an upload quota rejection', { code: 'FORBIDDEN' }],
     ['MISSING_ENV', { code: 'MISSING_ENV', message: 'Internal configuration details' }],
     ['an unknown code', { code: 'UNKNOWN' }],
     ['an object without code', { message: 'Internal details' }],

@@ -11,6 +11,7 @@ export async function checkUploadQuota(ownerTokenHash: string, now: Date) {
     db.configuration.count({ where: { createdAt } }),
   ])
   if (ownerCount >= OWNER_HOURLY_LIMIT || totalCount >= GLOBAL_HOURLY_LIMIT) {
-    throw new UploadThingError({ code: 'TOO_MANY_REQUESTS' })
+    // UploadThing 7.7.4 has no code for HTTP 429. FORBIDDEN uses the client's generic message.
+    throw new UploadThingError({ code: 'FORBIDDEN' })
   }
 }

@@ -1,4 +1,5 @@
 import { mockKindeUser } from '../helpers/auth'
+import { UploadThingError } from 'uploadthing/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { prepareUpload } from '@/lib/configurations/handle-upload'
@@ -32,7 +33,10 @@ describe('upload quota', () => {
     await seedConfigurations(9, now, true)
     await expect(prepareUpload({})).resolves.toMatchObject({ ownerTokenHash })
     await seedConfigurations(1, now, true)
-    await expect(prepareUpload({})).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' })
+    const attempt = prepareUpload({})
+    await expect(attempt).rejects.toBeInstanceOf(UploadThingError)
+    await expect(attempt).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await db.configuration.count()).toBe(10)
   })
 
   it('excludes configurations older than an hour', async () => {
@@ -46,7 +50,10 @@ describe('upload quota', () => {
     await seedConfigurations(199, now, false)
     await expect(prepareUpload({})).resolves.toMatchObject({ ownerTokenHash })
     await seedConfigurations(1, now, false)
-    await expect(prepareUpload({})).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' })
+    const attempt = prepareUpload({})
+    await expect(attempt).rejects.toBeInstanceOf(UploadThingError)
+    await expect(attempt).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await db.configuration.count()).toBe(200)
   })
 
   it('allows an owned crop replacement without querying the quota', async () => {
