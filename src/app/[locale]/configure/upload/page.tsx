@@ -9,7 +9,14 @@ import { Image, Loader2, MousePointerSquareDashed } from 'lucide-react'
 import { useRouter } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 import React, { useState, useTransition } from 'react'
-import Dropzone from 'react-dropzone'
+import Dropzone, { type FileRejection } from 'react-dropzone'
+
+const acceptedTypes = {
+    'image/png': ['.png'],
+    'image/jpeg': ['.jpeg', '.jpg'],
+    'image/webp': ['.webp'],
+}
+const supportedFormats = Object.keys(acceptedTypes).map(type => type.slice('image/'.length).toUpperCase()).join(', ')
 
 const Page = () => {
     const t = useTranslations('configure')
@@ -39,16 +46,22 @@ const Page = () => {
         const key = getUploadErrorKey(error)
         toast({
             title: t(`uploadErrors.${key}.title`),
-            description: t(`uploadErrors.${key}.description`),
+            description: key === 'invalidFile'
+                ? `${supportedFormats}. ${t('uploadErrors.tooLarge.description')}`
+                : t(`uploadErrors.${key}.description`),
             variant: 'destructive',
         })
     }
 
-    const onDropRejected = () => {
+    const onDropRejected = (rejections: FileRejection[]) => {
+        if (rejections.some(file => file.errors.some(error => error.code === 'too-many-files'))) {
+            handleUploadError({ code: 'TOO_MANY_FILES' })
+            return
+        }
         setIsDragOver(false)
         toast({
             title: t('uploadErrors.unsupportedType.title'),
-            description: t('uploadErrors.unsupportedType.description'),
+            description: supportedFormats,
             variant: 'destructive',
         })
     }
@@ -76,11 +89,8 @@ const Page = () => {
                     <Dropzone 
                         onDropRejected={onDropRejected} 
                         onDropAccepted={onDropAccepted}
-                        accept={{
-                            "image/png":[".png"],
-                            "image/jpeg":[".jpeg"],
-                             "image/jpg":[".jpg"],
-                        }}
+                        accept={acceptedTypes}
+                        multiple={false}
                         onDragEnter={()=> setIsDragOver(true)}
                         onDragLeave={()=> setIsDragOver(false)}
                     >
@@ -124,7 +134,7 @@ const Page = () => {
                                     )}
                             </div>
 
-                            {isPending ? null : <p className='text-xs text-zinc-500'>{t('upload.supportedFormats')}</p>}
+                            {isPending ? null : <p className='text-xs text-zinc-500'>{supportedFormats}</p>}
                             </div>
                         )}
                     </Dropzone>
