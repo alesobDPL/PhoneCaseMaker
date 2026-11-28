@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config'
 import tsconfigPaths from 'vite-tsconfig-paths'
 
 export default defineConfig({
+  oxc: { jsx: { runtime: 'automatic' } },
   plugins: [tsconfigPaths()],
   test: {
     projects: [
