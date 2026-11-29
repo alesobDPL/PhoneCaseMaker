@@ -23,6 +23,7 @@ it('creates an order and resets the database with usable auth and Stripe helpers
   expect(await getSessionUser()).toEqual({
     id: user.id,
     email: user.email,
+    email_verified: false,
     given_name: null,
     family_name: null,
     picture: null,

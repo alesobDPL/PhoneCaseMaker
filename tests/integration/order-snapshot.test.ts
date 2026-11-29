@@ -33,6 +33,6 @@ it('keeps the paid design in the summary, buyer history and admin dashboard', as
   const [buyerOrder] = await getUserOrders(order.userId)
   expect(buyerOrder.configuration).toEqual({ ...original, color })
   const admin = { id: 'admin', email: 'admin@example.com' }
-  const dashboard = await getDashboardData(admin, { adminEmail: admin.email, demoMode: false })
+  const dashboard = await getDashboardData(admin, { adminUserId: admin.id, demoMode: false })
   expect(dashboard.orders[0].configuration).toMatchObject({ ...original, color, imageUrl })
 })
