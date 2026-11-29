@@ -19,6 +19,7 @@ function completedEvent(
     data: {
       object: {
         id: 'cs_test_checkout',
+        payment_status: 'paid',
         metadata,
         amount_total: order.amountCents,
         currency: order.currency,
@@ -82,6 +83,7 @@ describe('checkout webhook', () => {
       where: { id: order.id }, include: { shippingAddress: true, billingAddress: true },
     })
     expect(paid.isPaid).toBe(true)
+    expect(paid.stripeSessionId).toBe('cs_test_checkout')
     expect(paid.shippingAddress).toMatchObject({ name: 'Shipping Customer', street: '200 Shipping Street' })
     expect(paid.billingAddress).toMatchObject({ name: 'Billing Customer', street: '100 Billing Street' })
     expect(await db.shippingAddress.count()).toBe(1)
@@ -232,6 +234,35 @@ describe('checkout webhook', () => {
     expect(await handleCheckoutCompleted({ ...session, metadata: null }, db)).toBe('ignored')
     expect(await handleCheckoutCompleted({ ...session, metadata: { orderId: 'missing-order', userId: order.userId } }, db))
       .toBe('ignored')
+  })
+
+  it.each(['cs_A', null])('reports a duplicate payment when the paid order has session %s', async savedId => {
+    const order = await createOrder()
+    const paid = await db.order.update({
+      where: { id: order.id }, data: { isPaid: true, stripeSessionId: savedId },
+    })
+    const event = completedEvent(order)
+    event.data.object.id = 'cs_B'
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    expect(await handleCheckoutCompleted(event.data.object as unknown as Stripe.Checkout.Session, db))
+      .toBe('duplicate_payment')
+    expect((await POST(signedStripeRequest(event))).status).toBe(200)
+    expect(log).toHaveBeenCalledExactlyOnceWith(expect.any(String), { orderId: order.id, sessionId: 'cs_B' })
+    expect(await db.order.findUniqueOrThrow({ where: { id: order.id } })).toEqual(paid)
+    expect(await db.shippingAddress.count()).toBe(0)
+    expect(await db.billingAddress.count()).toBe(0)
+  })
+
+  it('ignores an unpaid session and rejects a paid session for the wrong user', async () => {
+    const order = await createOrder()
+    const session = completedEvent(order).data.object as unknown as Stripe.Checkout.Session
+    expect(await handleCheckoutCompleted({ ...session, payment_status: 'unpaid' }, db)).toBe('ignored')
+    await expectNoPaymentWrites(order.id)
+    expect(await handleCheckoutCompleted({
+      ...session, metadata: { orderId: order.id, userId: 'another-user' },
+    }, db)).toBe('mismatch')
+    await expectNoPaymentWrites(order.id)
   })
 
   it.each([
