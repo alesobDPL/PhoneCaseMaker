@@ -15,6 +15,32 @@ export type CheckoutErrorCode = 'unauthenticated' | 'not_found' | 'incomplete' |
 
 const checkoutInput = z.object({ configId: z.string().cuid(), locale: z.enum(routing.locales) })
 
+async function openSessionUrl(sessionId: string | null) {
+  if (!sessionId) return null
+  try {
+    const session = await stripe.checkout.sessions.retrieve(sessionId)
+    return session.status === 'open' ? session.url : null
+  } catch {
+    return null
+  }
+}
+
+async function expireOtherSessions(userId: string, configurationId: string, orderId: string) {
+  const others = await db.order.findMany({
+    where: { userId, configurationId, id: { not: orderId }, isPaid: false, stripeSessionId: { not: null } },
+    select: { id: true, stripeSessionId: true },
+  })
+  for (const other of others) {
+    if (!other.stripeSessionId) continue
+    try {
+      const session = await stripe.checkout.sessions.retrieve(other.stripeSessionId)
+      if (session.status === 'open') await stripe.checkout.sessions.expire(other.stripeSessionId)
+    } catch {
+      console.warn('Unable to expire previous checkout session', { orderId: other.id, sessionId: other.stripeSessionId })
+    }
+  }
+}
+
 export async function createCheckoutSession(
   input: { configId: string; locale: string },
 ): Promise<{ url: string } | { error: CheckoutErrorCode }> {
@@ -45,7 +71,7 @@ export async function createCheckoutSession(
   const { default: messages } = await import(`../../../../../messages/${locale}/configure.json`)
   const t = createTranslator({ locale, messages, namespace: 'checkout' })
 
-  let orderId = (await db.order.findFirst({
+  const existing = await db.order.findFirst({
     where: {
       userId,
       configurationId: configuration.id,
@@ -55,16 +81,15 @@ export async function createCheckoutSession(
       ...snapshot,
     },
     orderBy: { createdAt: 'desc' },
-    select: { id: true },
-  }))?.id
+    select: { id: true, stripeSessionId: true },
+  })
 
-  if (!orderId) {
-    const order = await db.order.create({
-      data: { amountCents: amount, currency, userId, configurationId: configuration.id, ...snapshot },
-      select: { id: true },
-    })
-    orderId = order.id
-  }
+  const { id: orderId, stripeSessionId } = existing ?? await db.order.create({
+    data: { amountCents: amount, currency, userId, configurationId: configuration.id, ...snapshot },
+    select: { id: true, stripeSessionId: true },
+  })
+  const storedUrl = await openSessionUrl(stripeSessionId)
+  if (storedUrl) return { url: storedUrl }
 
   const baseUrl = `${process.env.NEXT_PUBLIC_SERVER_URL}/${locale}`
   try {
@@ -89,7 +114,25 @@ export async function createCheckoutSession(
       }],
     })
 
-    return session.url ? { url: session.url } : { error: 'stripe_error' }
+    const { count } = await db.order.updateMany({
+      where: { id: orderId, stripeSessionId, isPaid: false },
+      data: { stripeSessionId: session.id },
+    })
+    let url = session.url
+    if (count === 0) {
+      await stripe.checkout.sessions.expire(session.id).catch(() => undefined)
+      const current = await db.order.findUnique({
+        where: { id: orderId }, select: { isPaid: true, stripeSessionId: true },
+      })
+      url = current && !current.isPaid ? await openSessionUrl(current.stripeSessionId) : null
+    }
+    if (!url) return { error: 'stripe_error' }
+    if (!existing) {
+      await expireOtherSessions(userId, configuration.id, orderId).catch(() => {
+        console.warn('Unable to look up previous checkout sessions', { orderId })
+      })
+    }
+    return { url }
   } catch {
     return { error: 'stripe_error' }
   }

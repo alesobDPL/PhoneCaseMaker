@@ -18,8 +18,14 @@ describe('checkout session', () => {
     await resetDb()
     mockKindeUser(null)
     cookieStore.get.mockReset()
-    vi.spyOn(stripe.checkout.sessions, 'create').mockResolvedValue({
-      id: 'cs_test_checkout', url: 'https://checkout.stripe.com/test',
+    vi.spyOn(stripe.checkout.sessions, 'create').mockImplementation(async () => ({
+      id: `cs_test_${crypto.randomUUID()}`, url: 'https://checkout.stripe.com/test',
+    } as Stripe.Response<Stripe.Checkout.Session>))
+    vi.spyOn(stripe.checkout.sessions, 'retrieve').mockResolvedValue({
+      status: 'open', url: 'https://checkout.stripe.com/test',
+    } as Stripe.Response<Stripe.Checkout.Session>)
+    vi.spyOn(stripe.checkout.sessions, 'expire').mockResolvedValue({
+      status: 'expired',
     } as Stripe.Response<Stripe.Checkout.Session>)
     vi.spyOn(stripe.products, 'create').mockResolvedValue({
       id: 'prod_test', default_price: 'price_test',
@@ -162,6 +168,7 @@ describe('checkout session', () => {
 
     const session = {
       id: 'cs_test_checkout',
+      payment_status: 'paid',
       metadata: { orderId: first.id, userId: user.id },
       amount_total: first.amountCents,
       currency: 'usd',

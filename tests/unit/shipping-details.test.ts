@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type Stripe from 'stripe'
-import { getShippingDetails } from '@/lib/orders/handle-checkout-completed'
+import { addressData, getShippingDetails } from '@/lib/orders/handle-checkout-completed'
 
 const legacyShipping: Stripe.Checkout.Session.ShippingDetails = {
   name: 'Legacy Customer',
@@ -28,6 +28,16 @@ function sessionWithShipping(fields: {
 }
 
 describe('getShippingDetails', () => {
+  it.each([
+    ['200 Collected Street', 'Depto 4', '200 Collected Street, Depto 4'],
+    ['200 Collected Street', null, '200 Collected Street'],
+    ['200 Collected Street', '', '200 Collected Street'],
+    [null, 'Depto 4', 'Depto 4'],
+  ])('stores street from address lines %s and %s', (line1, line2, street) => {
+    const address = { ...collectedShipping.address!, line1, line2 }
+    expect(addressData(address, collectedShipping.name ?? null).street).toBe(street)
+  })
+
   it('uses collected shipping details when the root field is absent', () => {
     const session = sessionWithShipping({
       collected_information: { shipping_details: collectedShipping },

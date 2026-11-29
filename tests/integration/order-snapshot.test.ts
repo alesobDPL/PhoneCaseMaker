@@ -14,6 +14,7 @@ it('keeps the paid design in the summary, buyer history and admin dashboard', as
   const order = await createOrder({ configurationId: configuration.id })
   const session: Partial<Stripe.Checkout.Session> = {
     id: 'cs_test_snapshot',
+    payment_status: 'paid',
     metadata: { orderId: order.id, userId: order.userId },
     amount_total: order.amountCents,
     currency: order.currency,

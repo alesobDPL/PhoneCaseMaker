@@ -15,10 +15,10 @@ export function getShippingDetails(session: SessionWithCollectedInformation) {
   return legacy?.address ? legacy : null
 }
 
-function addressData(address: Stripe.Address, name: string | null) {
+export function addressData(address: Stripe.Address, name: string | null) {
   return {
     name: name ?? '',
-    street: address.line1 ?? '',
+    street: [address.line1, address.line2].filter(Boolean).join(', '),
     city: address.city ?? '',
     postalCode: address.postal_code ?? '',
     country: address.country ?? '',
@@ -29,29 +29,34 @@ function addressData(address: Stripe.Address, name: string | null) {
 export async function handleCheckoutCompleted(
   session: Stripe.Checkout.Session,
   db: PrismaClient,
-): Promise<'paid' | 'already_processed' | 'ignored' | 'mismatch'> {
+): Promise<'paid' | 'already_processed' | 'duplicate_payment' | 'ignored' | 'mismatch'> {
+  if (session.payment_status !== 'paid') return 'ignored'
   const { orderId, userId } = session.metadata ?? {}
-  if (!orderId || !userId) return 'ignored'
+  if (!orderId) return 'ignored'
 
   return db.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id: orderId },
-      select: { isPaid: true, amountCents: true, currency: true },
+      select: { isPaid: true, stripeSessionId: true, userId: true, amountCents: true, currency: true },
     })
     if (!order) return 'ignored'
-    if (order.isPaid) return 'already_processed'
+    if (userId !== order.userId) return 'mismatch'
+    if (order.isPaid) return order.stripeSessionId === session.id ? 'already_processed' : 'duplicate_payment'
     if (session.amount_total !== order.amountCents || session.currency !== order.currency) return 'mismatch'
 
     // Only the transaction that changes isPaid can create addresses.
     const { count } = await tx.order.updateMany({
       where: { id: orderId, isPaid: false, amountCents: order.amountCents, currency: order.currency },
-      data: { isPaid: true },
+      data: { isPaid: true, stripeSessionId: session.id },
     })
 
     if (count === 0) {
-      const currentOrder = await tx.order.findUnique({ where: { id: orderId }, select: { isPaid: true } })
+      const currentOrder = await tx.order.findUnique({
+        where: { id: orderId }, select: { isPaid: true, stripeSessionId: true },
+      })
       if (!currentOrder) return 'ignored'
-      return currentOrder.isPaid ? 'already_processed' : 'mismatch'
+      if (!currentOrder.isPaid) return 'mismatch'
+      return currentOrder.stripeSessionId === session.id ? 'already_processed' : 'duplicate_payment'
     }
 
     const shipping = getShippingDetails(session)

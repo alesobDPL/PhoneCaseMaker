@@ -24,7 +24,9 @@ export async function POST(req: Request): Promise<Response> {
       const session = event.data.object
       const result = await handleCheckoutCompleted(session, db)
       if (result === 'ignored') {
-        console.warn('Checkout webhook ignored: missing metadata or unknown order')
+        console.warn('Checkout webhook ignored', { sessionId: session.id })
+      } else if (result === 'duplicate_payment') {
+        console.error('Duplicate checkout payment', { orderId: session.metadata?.orderId, sessionId: session.id })
       } else if (result === 'mismatch') {
         const orderId = session.metadata?.orderId
         const order = orderId ? await db.order.findUnique({

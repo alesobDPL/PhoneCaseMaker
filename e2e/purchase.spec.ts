@@ -16,6 +16,7 @@ async function completeCheckout(request: APIRequestContext, order: Order, curren
     data: {
       object: {
         id: `cs_test_${order.id}`,
+        ...(currency === order.currency ? { payment_status: 'paid' } : {}),
         metadata: { orderId: order.id, userId: order.userId },
         amount_total: order.amountCents,
         currency,
