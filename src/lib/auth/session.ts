@@ -3,11 +3,16 @@ import { cookies } from 'next/headers'
 import { verifySessionTokens, type SessionUser } from './verify-session'
 
 const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>()
+const serverProcess = process as NodeJS.Process & { warnedMissingKindeAudience?: boolean }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
   const issuer = process.env.KINDE_ISSUER_URL?.replace(/\/+$/, '')
   const clientId = process.env.KINDE_CLIENT_ID
   const audience = process.env.KINDE_AUDIENCE?.trim().split(/\s+/).filter(Boolean)
+  if (process.env.NODE_ENV === 'production' && !audience?.length && !serverProcess.warnedMissingKindeAudience) {
+    serverProcess.warnedMissingKindeAudience = true
+    console.warn('KINDE_AUDIENCE is missing. Access token audience validation is disabled.')
+  }
   if (!issuer || !clientId) {
     console.error('Kinde session configuration is missing')
     return null

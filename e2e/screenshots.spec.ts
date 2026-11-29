@@ -90,9 +90,9 @@ for (const { locale, browserLocale, common, configure } of languages) {
 
       for (const state of ['buyer', 'admin'] as const) {
         test(`${state} navbar`, async ({ page, createUser, signedInAs }) => {
-          const email = state === 'admin' ? process.env.ADMIN_EMAIL : undefined
-          if (state === 'admin' && !email) throw new Error('Missing ADMIN_EMAIL')
-          await signedInAs(await createUser({ email }))
+          const id = state === 'admin' ? process.env.ADMIN_USER_ID?.trim() : undefined
+          if (state === 'admin' && !id) throw new Error('Missing ADMIN_USER_ID')
+          await signedInAs(await createUser({ id }))
           await page.goto(`/${locale}`)
           const nav = mobile ? await openMobileMenu(page, common.nav) : navbar(page)
           await expect(nav.getByRole('link', { name: common.nav.orders })).toBeVisible()

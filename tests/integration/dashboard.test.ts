@@ -13,6 +13,7 @@ const demoEnv: AuthzEnv = { adminEmail: 'admin@example.com', demoMode: true }
 beforeEach(async () => {
   await resetDb()
   mockKindeUser(null)
+  vi.stubEnv('ADMIN_USER_ID', undefined)
   vi.stubEnv('ADMIN_EMAIL', demoEnv.adminEmail)
   vi.stubEnv('DEMO_MODE', 'true')
 })
@@ -36,7 +37,7 @@ it('demo visitor sees samples and own paid orders only', async () => {
   const data = await getDashboardData(visitor, demoEnv)
   expect(data.orders.map(order => order.id).sort()).toEqual([own.id, sample.id].sort())
   expect(data.orders.find(order => order.id === own.id)).toMatchObject({
-    canUpdate: true, user: { email: visitor.email }, configuration: { model: 'iphone15' },
+    canUpdate: false, user: { email: visitor.email }, configuration: { model: 'iphone15' },
   })
   expect(data.orders.find(order => order.id === sample.id)?.canUpdate).toBe(false)
   expect(data.revenue7dCents).toBe(own.amountCents + sample.amountCents)
@@ -55,33 +56,34 @@ it("demo visitor cannot update a sample or another user's order", async () => {
   }
 })
 
-it('demo visitor updates own order', async () => {
+it('demo visitor cannot update their own paid order', async () => {
   const visitor = await createUser()
   mockKindeUser(visitor)
   const order = await createOrder({ userId: visitor.id, isPaid: true })
-  await updateOrderStatus({ orderId: order.id, status: 'shipped' })
-  expect(await db.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ Status: 'shipped' })
-  await updateOrderStatus({ orderId: order.id, status: 'fulfilled' })
-  expect(await db.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ Status: 'fulfilled' })
+  await expect(updateOrderStatus({ orderId: order.id, status: 'shipped' })).rejects.toThrow('Unauthorized')
+  expect(await db.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ Status: 'awaiting_shipment' })
 })
 
-it('admin sees all and updates non-sample orders', async () => {
+it('admin sees paid orders and updates only paid non-sample orders', async () => {
   const admin = await createUser(demoEnv.adminEmail)
   mockKindeUser(admin)
+  vi.stubEnv('ADMIN_USER_ID', admin.id)
   vi.stubEnv('DEMO_MODE', 'false')
   const own = await createOrder({ userId: admin.id, isPaid: true })
   const other = await createOrder({ isPaid: true })
   const sample = await createOrder({ isPaid: true, isSample: true })
-  await createOrder({ isPaid: false })
-  const data = await getDashboardData(admin, { ...demoEnv, demoMode: false })
+  const unpaid = await createOrder({ isPaid: false })
+  const data = await getDashboardData(admin, { ...demoEnv, adminUserId: admin.id, demoMode: false })
   expect(data.orders.map(order => order.id).sort()).toEqual([own.id, other.id, sample.id].sort())
   expect(data.orders.filter(order => order.canUpdate).map(order => order.id).sort()).toEqual([own.id, other.id].sort())
   for (const order of [own, other]) {
     await updateOrderStatus({ orderId: order.id, status: 'fulfilled' })
     expect(await db.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ Status: 'fulfilled' })
   }
-  await expect(updateOrderStatus({ orderId: sample.id, status: 'shipped' })).rejects.toThrow()
-  expect(await db.order.findUniqueOrThrow({ where: { id: sample.id } })).toMatchObject({ Status: 'awaiting_shipment' })
+  for (const order of [unpaid, sample]) {
+    await expect(updateOrderStatus({ orderId: order.id, status: 'shipped' })).rejects.toThrow('Unauthorized')
+    expect(await db.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ Status: 'awaiting_shipment' })
+  }
 })
 
 it('non-admin without demo mode is rejected', async () => {
@@ -110,7 +112,7 @@ it('revenue counts only paid orders in the window', async () => {
   for (const { age, ...order } of fixtures) {
     await createOrder({ ...order, createdAt: new Date(now.getTime() - age) })
   }
-  const data = await getDashboardData(admin, demoEnv)
+  const data = await getDashboardData(admin, { ...demoEnv, adminUserId: admin.id })
   expect(data.revenue7dCents).toBe(3300)
   expect(data.revenue30dCents).toBe(7200)
   expect(data.revenue7dByCurrency).toEqual({ usd: 3300 })
@@ -131,7 +133,7 @@ it('separates paid revenue by currency in each window and keeps the USD totals',
   await createOrder({ isPaid: true, currency: 'clp', amountCents: 13990, createdAt: recent })
   await createOrder({ isPaid: true, currency: 'eur', amountCents: 500, createdAt: new Date(now - 8 * day) })
 
-  const data = await getDashboardData(admin, demoEnv)
+  const data = await getDashboardData(admin, { ...demoEnv, adminUserId: admin.id })
   expect(data.revenue7dByCurrency).toEqual({ usd: 1400, eur: 1300, clp: 13990 })
   expect(data.revenue30dByCurrency).toEqual({ usd: 1400, eur: 1800, clp: 13990 })
   expect(data.revenue7dCents).toBe(1400)

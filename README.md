@@ -49,7 +49,7 @@ The browser redirect and webhook can arrive in either order. The thank-you page 
 - **Integer cents:** `amountCents` is an integer and the server computes prices from the saved configuration. The base price is 1400 cents, polycarbonate adds 500 and a textured finish adds 300. Checkout uses inline `price_data` and reuses only an unpaid order belonging to the same user and configuration.
 - **Webhook responses:** missing or invalid signature → `400`; missing metadata, unknown order, duplicate delivery, or another event type → `200` without changes; unexpected processing errors → `500`, allowing Stripe to retry.
 - **Server authorization:** dashboard reads and status writes check permissions on the server. The thank-you page and payment-status action check order ownership and return 404 for anonymous users, missing orders, or another user's order.
-- **Demo dashboard:** only the exact value `DEMO_MODE=true` enables demo access for signed-in users. The administrator identified by `ADMIN_EMAIL` sees all paid orders; demo visitors see sample and own paid orders. `isSample` orders cannot be modified by anyone. The dashboard shows 7/30-day revenue, status counts, and permitted status changes.
+- **Demo dashboard.** Only the exact value `DEMO_MODE=true` enables demo access for signed-in visitors. Visitors have read-only access to paid sample orders and their own paid orders. The administrator sees all paid orders and can change the status of paid, non-sample orders. The dashboard shows revenue over 7 and 30 days and order counts by status.
 
 ## Stack
 
@@ -70,7 +70,7 @@ npm run dev
 
 Open <http://localhost:3000>. On Windows PowerShell, use `npm.cmd` / `npx.cmd` and `Copy-Item .env.example .env`.
 
-`.env.example` contains fictitious values. For real authentication, uploads and test checkout, fill `.env` with your Kinde application settings and callback URLs, UploadThing token, Stripe **test** secret key and webhook signing secret. Keep `NEXT_PUBLIC_SERVER_URL` and the Kinde site/redirect URLs aligned with your local origin. Set `ADMIN_EMAIL` to the intended administrator and `DEMO_MODE=true` to explore the demo. `DEMO_MODE` controls the banner and dashboard permissions; Stripe test mode depends on using test credentials.
+`.env.example` contains fictitious values. For real authentication, uploads and test checkout, fill `.env` with your Kinde application settings and callback URLs, UploadThing token, Stripe **test** secret key and webhook signing secret. Keep `NEXT_PUBLIC_SERVER_URL` and the Kinde site/redirect URLs aligned with your local origin. Set `ADMIN_USER_ID` to the administrator’s Kinde user ID (`sub`). When this ID is unset, `ADMIN_EMAIL` grants access only if the ID token contains a verified, matching email address (case-insensitive). Set `DEMO_MODE=true` to enable the demo banner and read-only visitor access to the dashboard. Stripe test mode depends on using test credentials.
 
 Forward Stripe test events to `http://localhost:3000/api/webhooks` (for example with `stripe listen --forward-to localhost:3000/api/webhooks`) and set the resulting signing secret in `.env`. The relevant event is `checkout.session.completed`. Never commit credentials.
 

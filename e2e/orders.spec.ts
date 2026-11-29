@@ -16,10 +16,10 @@ test.describe('es session recipe', () => {
     await expect(page.getByTestId('orders-signed-out')).toHaveCount(0)
   })
 
-  test('rejects both unsigned cookies even with the admin email', async ({ page, context, createUser }) => {
-    const email = process.env.ADMIN_EMAIL
-    if (!email) throw new Error('Missing ADMIN_EMAIL')
-    const claims = sessionClaims(await createUser({ email }))
+  test('rejects both unsigned cookies even with the admin user ID', async ({ page, context, createUser }) => {
+    const id = process.env.ADMIN_USER_ID?.trim()
+    if (!id) throw new Error('Missing ADMIN_USER_ID')
+    const claims = sessionClaims(await createUser({ id }))
     await context.addCookies(sessionCookies(unsignedToken(claims.id), unsignedToken(claims.access)))
     await page.goto('/es/orders')
     await expect(page.getByTestId('orders-signed-out')).toBeVisible()

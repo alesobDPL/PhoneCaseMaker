@@ -49,7 +49,7 @@ La redirección del navegador y el webhook pueden llegar en cualquier orden. La 
 - **Centavos enteros:** `amountCents` es entero y el servidor calcula el precio desde la configuración guardada. La base son 1400 centavos; policarbonato suma 500 y acabado texturado suma 300. Checkout usa `price_data` en la línea y solo reutiliza un pedido no pagado del mismo usuario y configuración.
 - **Respuestas del webhook:** firma ausente o inválida → `400`; metadatos ausentes, pedido inexistente, entrega duplicada u otro tipo de evento → `200` sin cambios; errores inesperados al procesar → `500`, para permitir el reintento de Stripe.
 - **Autorización en el servidor:** las consultas del panel y las acciones de estado comprueban permisos en el servidor. La página de gracias y la acción de consulta del pago verifican la propiedad del pedido y devuelven 404 si no hay sesión, no existe el pedido o pertenece a otra persona.
-- **Panel demo:** solo el valor exacto `DEMO_MODE=true` habilita el acceso demo para usuarios con sesión. El administrador identificado por `ADMIN_EMAIL` ve todos los pedidos pagados; los visitantes ven los de ejemplo y los propios. Nadie puede modificar pedidos `isSample`. El panel muestra ingresos de 7/30 días, cantidades por estado y los cambios de estado permitidos.
+- **Panel demo.** Solo el valor exacto `DEMO_MODE=true` habilita el acceso demo para visitantes con sesión. Los visitantes tienen acceso de solo lectura a los pedidos pagados de ejemplo y a sus propios pedidos pagados. El administrador ve todos los pedidos pagados y puede cambiar el estado de aquellos que no son de ejemplo. El panel muestra los ingresos de los últimos 7 y 30 días y la cantidad de pedidos por estado.
 
 ## Stack
 
@@ -70,7 +70,7 @@ npm run dev
 
 Abre <http://localhost:3000>. En PowerShell de Windows usa `npm.cmd` / `npx.cmd` y `Copy-Item .env.example .env`.
 
-`.env.example` contiene valores ficticios. Para iniciar sesión, subir imágenes y pagar en prueba, completa `.env` con la configuración y URLs de retorno de Kinde, el token de UploadThing, la clave secreta de Stripe **de prueba** y el secreto de firma del webhook. Mantén `NEXT_PUBLIC_SERVER_URL` y las URLs de sitio/redirección de Kinde coherentes con el origen local. Define `ADMIN_EMAIL` para el administrador y `DEMO_MODE=true` para explorar la demo. `DEMO_MODE` controla el aviso y los permisos del panel; el modo de prueba de Stripe depende de sus credenciales de prueba.
+`.env.example` contiene valores ficticios. Para iniciar sesión, subir imágenes y pagar en prueba, completa `.env` con la configuración y URLs de retorno de Kinde, el token de UploadThing, la clave secreta de Stripe **de prueba** y el secreto de firma del webhook. Mantén `NEXT_PUBLIC_SERVER_URL` y las URLs de sitio/redirección de Kinde coherentes con el origen local. Define `ADMIN_USER_ID` con el ID de usuario del administrador en Kinde (`sub`). Si falta ese ID, `ADMIN_EMAIL` concede acceso solo cuando el token de identidad contiene un correo verificado que coincide sin distinguir mayúsculas. Define `DEMO_MODE=true` para activar el aviso de la demo y el acceso de solo lectura de los visitantes al panel. El modo de prueba de Stripe depende de sus credenciales de prueba.
 
 Reenvía los eventos de prueba de Stripe a `http://localhost:3000/api/webhooks` (por ejemplo, con `stripe listen --forward-to localhost:3000/api/webhooks`) y guarda el secreto de firma resultante en `.env`. El evento relevante es `checkout.session.completed`. No versiones credenciales.
 

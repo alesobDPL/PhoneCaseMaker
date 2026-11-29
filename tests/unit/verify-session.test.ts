@@ -58,7 +58,16 @@ describe('verifySessionTokens', () => {
       email: 'member@example.test',
       given_name: 'Casey',
       family_name: null,
+      email_verified: false,
       picture: null,
+    })
+  })
+
+  it.each([true, false, 'true', undefined])('checks the ID token email_verified claim strictly (%s)', async (claim) => {
+    const idToken = await sign(claims({ aud: clientId, email_verified: claim }))
+    const accessToken = await sign(claims({ email_verified: true }))
+    await expect(verifySessionTokens({ idToken, accessToken }, config)).resolves.toMatchObject({
+      email_verified: claim === true,
     })
   })
 
