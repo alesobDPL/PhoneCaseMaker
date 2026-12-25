@@ -13,5 +13,10 @@
   "finish": "Acabado",
   "total": "Total",
   "shippingAddress": "Dirección de envío",
-  "viewOrders": "Ver mis pedidos"
+  "viewOrders": "Ver mis pedidos",
+  "signedOut": {
+    "title": "Inicia sesión para ver tu pedido",
+    "description": "Usa la cuenta con la que hiciste la compra.",
+    "signIn": "Iniciar sesión"
+  }
 }
