@@ -23,12 +23,12 @@ Configurador de fundas personalizadas: el usuario sube una imagen, la ajusta sob
 | E8 a E19 | 0 a 4 | integrados en `main` (merge 1d69aa9) y desplegados | — (worktrees y ramas eliminados) |
 | E20 pedido-por-moneda | — | integrado en `main` (c6f2fca) y desplegado | — (worktree y rama eliminados) |
 | E21 seo-hreflang | — | integrado en `main` (e205f7d) y desplegado | — (worktree y rama eliminados) |
-| E22 copia-en-pedido | S1 | integrado en `main` (8921dcd) y desplegado | — (rama y worktree sin borrar) |
-| E23 dueño-configuración | S1 | integrado en `main` y desplegado | — (rama y worktree sin borrar) |
-| E24 subida-segura | S1 | integrado en `main` (81b49f6) y desplegado | — (rama y worktree sin borrar) |
-| E25 admin-demo-login | S1 | integrado en `main` (89f0903) y desplegado | — (rama y worktree sin borrar) |
-| E26 sesión-única-cabeceras | S1 | integrado en `main` (231f3a4) y desplegado | — (rama y worktree sin borrar) |
-| E27 a E33 mejoras | M0 a M2 | integrados en `main` (merge 29c30db), sin push ni despliegue | Push y despliegue con sí del propietario; borrar ramas y worktrees (pendiente) |
+| E22 copia-en-pedido | S1 | integrado en `main` (8921dcd) y desplegado | — (ramas y worktrees eliminados 2026-12-25) |
+| E23 dueño-configuración | S1 | integrado en `main` y desplegado | — (ramas y worktrees eliminados 2026-12-25) |
+| E24 subida-segura | S1 | integrado en `main` (81b49f6) y desplegado | — (ramas y worktrees eliminados 2026-12-25) |
+| E25 admin-demo-login | S1 | integrado en `main` (89f0903) y desplegado | — (ramas y worktrees eliminados 2026-12-25) |
+| E26 sesión-única-cabeceras | S1 | integrado en `main` (231f3a4) y desplegado | — (ramas y worktrees eliminados 2026-12-25) |
+| E27 a E33 mejoras | M0 a M2 | integrados en `main` (merge 29c30db), sin push ni despliegue | Push y despliegue con sí del propietario (ramas y worktrees eliminados 2026-12-25) |
 
 E1 a E4 están integrados en `main`; E6 también (2026-11-25), ya publicado.
 
