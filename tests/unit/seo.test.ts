@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildPageMetadata, buildRobots, buildSitemap, getMetadataBase, getSiteUrl, localeAlternates } from '@/lib/seo'
+
+vi.mock('next-intl/server', () => ({
+  getTranslations: async ({ locale, namespace }: { locale: string; namespace: string }) => (key: string) =>
+    `${namespace}.${key}@${locale}`,
+}))
+
+// The home page JSX is irrelevant here; stub what pulls in client-only modules.
+vi.mock('@/i18n/navigation', () => ({ Link: () => null }))
+vi.mock('@/components/Reviews', () => ({ Reviews: () => null }))
+vi.mock('@/components/DemoBanner', () => ({ default: () => null }))
+vi.mock('@/components/Phone', () => ({ default: () => null }))
 
 describe('getMetadataBase', () => {
   it('returns a URL for a valid http origin', () => {
@@ -108,5 +119,46 @@ describe('getSiteUrl', () => {
   it('uses the configured origin and falls back to localhost', () => {
     expect(getSiteUrl('https://shop.example.com/')).toBe('https://shop.example.com')
     expect(getSiteUrl(undefined)).toBe('http://localhost:3000')
+  })
+})
+
+describe('route metadata', () => {
+  const params = (locale: string) => ({ params: Promise.resolve({ locale }) })
+
+  it('gives the home page a canonical, language alternates and Open Graph url', async () => {
+    const { generateMetadata } = await import('@/app/[locale]/page')
+
+    for (const locale of ['es', 'en']) {
+      const metadata = await generateMetadata(params(locale))
+
+      expect(metadata.title).toBe(`common.meta.pages.home@${locale}`)
+      expect(metadata.alternates?.canonical).toBe(`/${locale}`)
+      expect(metadata.alternates?.languages).toEqual({ es: '/es', en: '/en', 'x-default': '/' })
+      expect(metadata.openGraph).toMatchObject({ url: `/${locale}` })
+      expect(metadata.robots).toEqual({ index: true, follow: true })
+    }
+  })
+
+  it('gives the design and preview pages their own noindex titles', async () => {
+    const design = await import('@/app/[locale]/configure/design/layout')
+    const preview = await import('@/app/[locale]/configure/preview/layout')
+
+    const designMetadata = await design.generateMetadata(params('es'))
+    const previewMetadata = await preview.generateMetadata(params('es'))
+
+    expect(designMetadata.title).toBe('common.meta.pages.design@es')
+    expect(previewMetadata.title).toBe('common.meta.pages.preview@es')
+    expect(designMetadata.title).not.toBe(previewMetadata.title)
+    expect(designMetadata.robots).toEqual({ index: false, follow: false })
+    expect(previewMetadata.robots).toEqual({ index: false, follow: false })
+  })
+
+  it('renders the children of the design and preview layouts unchanged', async () => {
+    const design = await import('@/app/[locale]/configure/design/layout')
+    const preview = await import('@/app/[locale]/configure/preview/layout')
+    const children = 'contenido'
+
+    expect(design.default({ children })).toBe(children)
+    expect(preview.default({ children })).toBe(children)
   })
 })

@@ -2,7 +2,8 @@ import enCommon from '../messages/en/common.json'
 import esCommon from '../messages/es/common.json'
 import { expect, languages, orderSummaryPath, test } from './fixtures'
 
-const ORIGIN = 'http://localhost:3100'
+// Must match the config's baseURL and NEXT_PUBLIC_SERVER_URL; override with E2E_ORIGIN when running on another port.
+const ORIGIN = process.env.E2E_ORIGIN ?? 'http://localhost:3100'
 
 async function hreflangs(page: import('@playwright/test').Page) {
   const links = page.locator('link[rel="alternate"][hreflang]')
@@ -99,6 +100,13 @@ for (const { locale, common } of languages) {
     await page.goto(`/${locale}`)
 
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', common.meta.pages.home)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${ORIGIN}/${locale}`)
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `${ORIGIN}/${locale}`)
+    expect(await hreflangs(page)).toEqual({
+      es: `${ORIGIN}/es`,
+      en: `${ORIGIN}/en`,
+      'x-default': `${ORIGIN}/`,
+    })
     await expectSocialImage(page)
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image')
   })
@@ -114,6 +122,8 @@ test.describe('noindex on private pages', () => {
 
     await page.goto(`/es/configure/preview?id=${configurationId}`)
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', noindex)
+    await expect(page).toHaveTitle(esCommon.meta.pages.preview)
+    expect(esCommon.meta.pages.preview).not.toBe(esCommon.meta.pages.design)
   })
 
   test('marks orders and gives it its own title', async ({ page }) => {
