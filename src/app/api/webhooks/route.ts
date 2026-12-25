@@ -23,7 +23,9 @@ export async function POST(req: Request): Promise<Response> {
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object
       const result = await handleCheckoutCompleted(session, db)
-      if (result === 'ignored') {
+      if (result === 'paid') {
+        console.info('Checkout payment processed', { orderId: session.metadata?.orderId, sessionId: session.id })
+      } else if (result === 'ignored') {
         console.warn('Checkout webhook ignored', { sessionId: session.id })
       } else if (result === 'duplicate_payment') {
         console.error('Duplicate checkout payment', { orderId: session.metadata?.orderId, sessionId: session.id })
@@ -45,7 +47,10 @@ export async function POST(req: Request): Promise<Response> {
 
     return Response.json({ ok: true })
   } catch (error) {
-    console.error('Unable to process checkout webhook', error)
+    console.error('Unable to process checkout webhook', {
+      name: error instanceof Error ? error.name : typeof error,
+      message: error instanceof Error ? error.message : 'Unknown error',
+    })
     return Response.json({ message: 'Something went wrong', ok: false }, { status: 500 })
   }
 }
