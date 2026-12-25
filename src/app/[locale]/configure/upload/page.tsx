@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { Image, Loader2, MousePointerSquareDashed } from 'lucide-react'
 import { useRouter } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
-import React, { useState, useTransition } from 'react'
+import React, { useRef, useState, useTransition } from 'react'
 import Dropzone, { type FileRejection } from 'react-dropzone'
 
 const acceptedTypes = {
@@ -16,7 +16,8 @@ const acceptedTypes = {
     'image/jpeg': ['.jpeg', '.jpg'],
     'image/webp': ['.webp'],
 }
-const supportedFormats = Object.keys(acceptedTypes).map(type => type.slice('image/'.length).toUpperCase()).join(', ')
+// UploadThing reads the server limit "4MB" as 4 * 1024 * 1024 bytes.
+const MAX_FILE_SIZE = 4 * 1024 * 1024
 
 const Page = () => {
     const t = useTranslations('configure')
@@ -24,11 +25,14 @@ const Page = () => {
     const { toast } = useToast()
     const [isDragOver, setIsDragOver] = useState<boolean>(false)
     const [uploadProgress, setUploadProgress] = useState<number>(0);
+    const [isPending, startTransition] = useTransition();
+    // Synchronous guard: a second file can arrive before the next render marks the page as busy.
+    const isBusyRef = useRef(false)
     const router = useRouter()
 
     const { startUpload, isUploading } = useUploadThing('imageUploader', {
         onClientUploadComplete: ([data]) => {
-           
+
           const configId = data.serverData.configId
           startTransition(() => {
             router.push(`/configure/design?id=${configId}`)
@@ -39,107 +43,128 @@ const Page = () => {
           setUploadProgress(p)
         },
       })
+    const isBusy = isUploading || isPending
 
-    function handleUploadError(error: unknown) {
+    function showUploadError(error: unknown) {
         setIsDragOver(false)
-        setUploadProgress(0)
         const key = getUploadErrorKey(error)
         toast({
             title: t(`uploadErrors.${key}.title`),
-            description: key === 'invalidFile'
-                ? `${supportedFormats}. ${t('uploadErrors.tooLarge.description')}`
-                : t(`uploadErrors.${key}.description`),
+            description: t(`uploadErrors.${key}.description`),
             variant: 'destructive',
         })
+    }
+
+    function handleUploadError(error: unknown) {
+        isBusyRef.current = false
+        setUploadProgress(0)
+        showUploadError(error)
     }
 
     const onDropRejected = (rejections: FileRejection[]) => {
-        if (rejections.some(file => file.errors.some(error => error.code === 'too-many-files'))) {
-            handleUploadError({ code: 'TOO_MANY_FILES' })
-            return
+        const codes = rejections.flatMap(file => file.errors.map(error => error.code))
+        if (codes.includes('too-many-files')) {
+            showUploadError({ code: 'TOO_MANY_FILES' })
+        } else if (codes.includes('file-invalid-type')) {
+            setIsDragOver(false)
+            toast({
+                title: t('uploadErrors.unsupportedType.title'),
+                description: t('uploadErrors.unsupportedType.description'),
+                variant: 'destructive',
+            })
+        } else {
+            showUploadError({ code: 'TOO_LARGE' })
         }
-        setIsDragOver(false)
-        toast({
-            title: t('uploadErrors.unsupportedType.title'),
-            description: supportedFormats,
-            variant: 'destructive',
-        })
     }
     const onDropAccepted = (acceptedFiles: File[]) => {
-        void startUpload(acceptedFiles, { configId: undefined }).catch(handleUploadError)
-
         setIsDragOver(false)
+        if (isBusyRef.current) return
+        isBusyRef.current = true
+        void startUpload(acceptedFiles, { configId: undefined }).catch(handleUploadError)
     }
-;
-    const [isPending, startTransition] = useTransition();
-    
-
 
   return(
-    <div 
-        className={cn( 
-            "relative h-full flex-1 my-16 w-full rounded-xl bg-gray-900/5 p-2 ring-1 ring-inset ring-gray-900/10 lg:rounded-2xl flex justify-center flex-col items-center", 
-            {
-            'ring-blue-900/25 bg-blue-900/10': isDragOver},
-        
-        
+    <div className='flex flex-1 flex-col w-full my-16 gap-6'>
+        <h1 className='text-center text-3xl font-bold tracking-tight text-zinc-900'>{t('upload.heading')}</h1>
+        <div
+            onDragOver={isBusy ? event => event.preventDefault() : undefined}
+            onDrop={isBusy ? event => event.preventDefault() : undefined}
+            className={cn(
+                "relative h-full flex-1 w-full rounded-xl bg-gray-900/5 p-2 ring-1 ring-inset ring-gray-900/10 lg:rounded-2xl flex justify-center flex-col items-center",
+                {
+                'ring-blue-900/25 bg-blue-900/10': isDragOver},
             )}>
-                <div className='relative flex flex-1 flex-
-                items-center justify-center w-full'>
-                    <Dropzone 
-                        onDropRejected={onDropRejected} 
+                <div className='relative flex flex-1 items-stretch justify-center w-full'>
+                    <Dropzone
+                        onDropRejected={onDropRejected}
                         onDropAccepted={onDropAccepted}
                         accept={acceptedTypes}
+                        maxSize={MAX_FILE_SIZE}
                         multiple={false}
+                        // The native input keeps one picker for mouse and keyboard, and tests can observe it.
+                        useFsAccessApi={false}
+                        disabled={isBusy}
                         onDragEnter={()=> setIsDragOver(true)}
                         onDragLeave={()=> setIsDragOver(false)}
                     >
                         {({getRootProps,getInputProps})=>(
-                            <div className='h-full w-full flex-1 flex flex-col items-center
-                            justify-center' {...getRootProps()}>
-                
+                            <div
+                                className={cn(
+                                    'w-full flex-1 flex flex-col items-center justify-center rounded-lg',
+                                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                                    isBusy ? 'cursor-not-allowed' : 'cursor-pointer',
+                                )}
+                                {...getRootProps({
+                                    role: 'button',
+                                    'aria-label': t('upload.dropzoneAria'),
+                                    'aria-disabled': isBusy,
+                                    // Keeps the keyboard position while an upload is running.
+                                    tabIndex: 0,
+                                })}>
+
                                 <input {...getInputProps()}/>
-                            
+
                                 {isDragOver? (
                                     <MousePointerSquareDashed aria-hidden='true' className='h-6 w-6 text-zinc-500 mb-2'/>
-                                ): isUploading || isPending ?  (
+                                ): isBusy ?  (
                                 <Loader2 aria-hidden='true' className='animate-spin h-6 w-6 text-zinc-500 mb-2'/>
                                 ) : (
                                     <Image aria-hidden='true' className='h-6 w-6 text-zinc-500 mb-2'/>
                             )}
 
-                            <div className='flex flex-col justify-center mb-2 text-sm
-                            text-zinc-700'>
-                                {isUploading ?( 
-                                    <div className='flex flex-col items-center'>
-                                        <p>{t('upload.uploading')}</p>
-                                        <Progress
-                                        value={uploadProgress}
-                                        className='mt-2 w-40 h-2 bg-gray-300'/>
-                                    </div> 
-                                ): isPending ? ( 
-                                    <div className='flex flex-col items-center'>
-                                        <p>{t('upload.redirecting')}</p>
-                                    </div>
-                                ) : isDragOver ? (
+                            {isBusy ? null : (
+                                <div className='flex flex-col justify-center mb-2 text-sm text-zinc-700'>
+                                    {isDragOver ? (
+                                        <p>
+                                        <span className='font-semibold'>{t('upload.dropFile')}</span>{' '}
+                                        {t('upload.toUpload')}
+                                        </p>
+                                    ) :(
                                     <p>
-                                    <span className='font-semibold'>{t('upload.dropFile')}</span>{' '}
-                                    {t('upload.toUpload')}
+                                        <span className='font-semibold'>{t('upload.clickToUpload')}</span>{' '}
+                                        {t('upload.orDragAndDrop')}
                                     </p>
-                                ) :(  
-                                <p>
-                                    <span className='font-semibold'>{t('upload.clickToUpload')}</span>{' '}
-                                    {t('upload.orDragAndDrop')}
-                                </p>
-                                    )}
-                            </div>
+                                        )}
+                                </div>
+                            )}
 
-                            {isPending ? null : <p className='text-xs text-zinc-500'>{supportedFormats}</p>}
+                            {isPending ? null : <p className='text-xs text-zinc-500'>{t('upload.supportedFormats')}</p>}
                             </div>
                         )}
                     </Dropzone>
                 </div>
+
+                <div className={cn('flex flex-col items-center text-sm text-zinc-700', { 'mb-4': isBusy })}>
+                    <p role='status'>{isUploading ? t('upload.uploading') : isPending ? t('upload.redirecting') : null}</p>
+                    {isUploading ? (
+                        <Progress
+                            value={uploadProgress}
+                            aria-label={t('upload.progressAria')}
+                            className='mt-2 w-40 h-2 bg-gray-300'/>
+                    ) : null}
+                </div>
             </div>
+        </div>
         )
 }
 
