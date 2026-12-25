@@ -10,7 +10,10 @@ const nextConfig = {
         return [{ source: '/:path*', headers: securityHeaders }];
     },
     images: {
-        domains: ["utfs.io"]
+        remotePatterns: [
+            { protocol: 'https', hostname: 'utfs.io' },
+            { protocol: 'https', hostname: '*.ufs.sh' },
+        ]
     }
 };
 

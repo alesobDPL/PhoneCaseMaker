@@ -6,7 +6,10 @@
     "toUpload": "para subirlo",
     "clickToUpload": "Haz clic para subir",
     "orDragAndDrop": "o arrastra y suelta el archivo",
-    "supportedFormats": "PNG, JPG, JPEG"
+    "supportedFormats": "PNG, JPG, JPEG, WEBP",
+    "heading": "Sube tu imagen",
+    "dropzoneAria": "Zona para subir una imagen: haz clic o suelta un archivo aquí",
+    "progressAria": "Progreso de la subida"
   },
   "uploadErrors": {
     "tooLarge": {
@@ -15,7 +18,7 @@
     },
     "invalidFile": {
       "title": "El archivo de imagen no es válido.",
-      "description": "Elige una imagen PNG, JPG o JPEG de hasta 4 MB."
+      "description": "Elige una imagen PNG, JPG, JPEG o WebP de hasta 4 MB."
     },
     "generic": {
       "title": "No se pudo subir el archivo.",
@@ -23,7 +26,7 @@
     },
     "unsupportedType": {
       "title": "Este tipo de archivo no es compatible.",
-      "description": "Elige una imagen PNG, JPG o JPEG."
+      "description": "Elige una imagen PNG, JPG, JPEG o WebP."
     }
   },
   "design": {
@@ -39,6 +42,21 @@
     "saveError": {
       "title": "No se pudo guardar tu configuración",
       "description": "Inténtalo de nuevo."
+    },
+    "controls": {
+      "label": "Ajustar imagen",
+      "moveUp": "Mover hacia arriba",
+      "moveDown": "Mover hacia abajo",
+      "moveLeft": "Mover hacia la izquierda",
+      "moveRight": "Mover hacia la derecha",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "reset": "Restablecer"
+    },
+    "imageLoadError": {
+      "title": "No se pudo cargar tu imagen",
+      "description": "Comprueba tu conexión e inténtalo de nuevo.",
+      "retry": "Reintentar"
     }
   },
   "options": {
@@ -78,7 +96,8 @@
     "basePrice": "Precio base",
     "orderTotal": "Total del pedido",
     "chargedIn": "Se cobrará en {currency}",
-    "checkout": "Pagar"
+    "checkout": "Pagar",
+    "redirecting": "Redirigiendo al pago, espera un momento..."
   },
   "checkout": {
     "productName": "Funda de iPhone personalizada"

@@ -3,12 +3,15 @@
   "payment": {
     "pending": "Confirming your payment…",
     "error": "Unable to confirm your payment. Please refresh this page.",
-    "confirmed": "Your payment is confirmed."
+    "confirmed": "Your payment is confirmed.",
+    "delayed": "Your payment is taking longer than usual. It may take a few minutes to confirm.",
+    "retry": "Check again"
   },
   "orderNumber": "Order {id}",
   "modelTitle": "Your {model}",
   "material": "Material",
   "finish": "Finish",
   "total": "Total",
-  "shippingAddress": "Shipping address"
+  "shippingAddress": "Shipping address",
+  "viewOrders": "View my orders"
 }

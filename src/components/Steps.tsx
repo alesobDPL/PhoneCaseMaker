@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import Image from "next/image"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 
@@ -42,8 +43,11 @@ const Steps = () => {
                 "flex items-center px-6 py-4 text-sm font-medium"
                 )}>
                     <span className="flex-shrink-0">
-                        <img
+                        <Image
                         src={imgPath}
+                        width={80}
+                        height={80}
+                        sizes="80px"
                         alt=""
                         className={cn(
                            "flex h-20 w-20 object-contain items-center justify-center",

@@ -33,7 +33,16 @@
   },
   "meta": {
     "title": "caseMaker",
-    "description": "Crea una funda personalizada con tu imagen."
+    "description": "Crea una funda personalizada con tu imagen.",
+    "pages": {
+      "home": "Crea tu funda personalizada",
+      "upload": "Sube tu imagen",
+      "design": "Personaliza tu funda",
+      "preview": "Revisa tu pedido",
+      "orders": "Mis pedidos",
+      "thankYou": "Gracias por tu pedido",
+      "dashboard": "Panel de administración"
+    }
   },
   "footer": {
     "copyright": "© {year} Todos los derechos reservados",
@@ -80,5 +89,15 @@
     "errorTitle": "No se pudo iniciar sesión",
     "errorDescription": "Vuelve a iniciar sesión para continuar.",
     "retry": "Volver a iniciar sesión"
+  },
+  "skipToContent": "Saltar al contenido",
+  "error": {
+    "title": "Algo salió mal",
+    "description": "No pudimos cargar esta página. Inténtalo de nuevo.",
+    "retry": "Reintentar"
+  },
+  "loading": "Cargando…",
+  "toast": {
+    "close": "Cerrar aviso"
   }
 }

@@ -21,6 +21,42 @@ const commonKeys = [
   'authCallback.retry',
 ]
 
+const newKeys = {
+  common: [
+    'skipToContent',
+    'meta.pages.home',
+    'meta.pages.upload',
+    'meta.pages.design',
+    'meta.pages.preview',
+    'meta.pages.orders',
+    'meta.pages.thankYou',
+    'meta.pages.dashboard',
+    'error.title',
+    'error.description',
+    'error.retry',
+    'loading',
+    'toast.close',
+  ],
+  configure: [
+    'design.controls.label',
+    'design.controls.moveUp',
+    'design.controls.moveDown',
+    'design.controls.moveLeft',
+    'design.controls.moveRight',
+    'design.controls.zoomIn',
+    'design.controls.zoomOut',
+    'design.controls.reset',
+    'design.imageLoadError.title',
+    'design.imageLoadError.description',
+    'design.imageLoadError.retry',
+    'upload.heading',
+    'upload.dropzoneAria',
+    'upload.progressAria',
+    'preview.redirecting',
+  ],
+  'thank-you': ['payment.delayed', 'payment.retry', 'viewOrders'],
+} as const
+
 function flatten(messages: Messages, prefix = ''): Record<string, string> {
   return Object.fromEntries(Object.entries(messages).flatMap(([key, value]) => {
     const path = prefix ? `${prefix}.${key}` : key
@@ -53,5 +89,20 @@ describe('message catalogs', () => {
 
   it.each(['es', 'en'] as const)('includes the common interface keys in %s', (locale) => {
     expect(Object.keys(readMessages(locale, 'common'))).toEqual(expect.arrayContaining(commonKeys))
+  })
+
+  it.each(['es', 'en'] as const)('includes the shared text keys of audit lot 0 in %s', (locale) => {
+    for (const [namespace, keys] of Object.entries(newKeys)) {
+      const messages = readMessages(locale, namespace as (typeof NAMESPACES)[number])
+      for (const key of keys) {
+        expect(messages[key]?.trim(), `${locale}.${namespace}.${key}`).toBeTruthy()
+      }
+    }
+  })
+
+  it.each(['es', 'en'] as const)('mentions WebP in the accepted formats errors in %s', (locale) => {
+    const messages = readMessages(locale, 'configure')
+    expect(messages['uploadErrors.invalidFile.description']).toMatch(/WebP/)
+    expect(messages['uploadErrors.unsupportedType.description']).toMatch(/WebP/)
   })
 })

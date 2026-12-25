@@ -9,7 +9,7 @@ import Navbar from '@/components/Navbar'
 import Providers from '@/components/Providers'
 import { Toaster } from '@/components/ui/toaster'
 import { routing } from '@/i18n/routing'
-import { getMetadataBase } from '@/lib/seo'
+import { getMetadataBase, getPageMetadata } from '@/lib/seo'
 
 const recursive = Recursive({ subsets: ['latin'] })
 
@@ -23,11 +23,8 @@ export async function generateMetadata({ params }: LocaleParams): Promise<Metada
   const { locale } = await params
   if (!hasLocale(routing.locales, locale)) notFound()
 
-  const t = await getTranslations({ locale, namespace: 'common.meta' })
-
   return {
-    title: t('title'),
-    description: t('description'),
+    ...(await getPageMetadata(locale, 'home')),
     metadataBase: getMetadataBase(),
   }
 }
@@ -37,19 +34,27 @@ export default async function LocaleLayout({ children, params }: LocaleParams & 
   if (!hasLocale(routing.locales, locale)) notFound()
   setRequestLocale(locale)
 
-  const { common } = await getMessages()
+  const [{ common }, t] = await Promise.all([getMessages(), getTranslations({ locale, namespace: 'common' })])
 
   return (
     <html lang={locale}>
       <body className={recursive.className}>
         <NextIntlClientProvider messages={{ common }}>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-gray-900 focus:shadow-lg focus:ring-2 focus:ring-green-600"
+          >
+            {t('skipToContent')}
+          </a>
           <Navbar />
-          <main className="graini-light flex min-h-[calc(100vh-var(--nav-height))] flex-col">
-            <div className="flex flex-1 flex-col">
-              <Providers>{children}</Providers>
-            </div>
+          <div className="graini-light flex min-h-[calc(100vh-var(--nav-height))] flex-col">
+            <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col focus:outline-none">
+              <div className="flex flex-1 flex-col">
+                <Providers>{children}</Providers>
+              </div>
+            </main>
             <Footer />
-          </main>
+          </div>
           <Toaster />
         </NextIntlClientProvider>
       </body>

@@ -3,12 +3,15 @@
   "payment": {
     "pending": "Confirmando tu pago…",
     "error": "No pudimos confirmar tu pago. Actualiza esta página.",
-    "confirmed": "Tu pago está confirmado."
+    "confirmed": "Tu pago está confirmado.",
+    "delayed": "Tu pago está tardando más de lo habitual. Puede tardar unos minutos en confirmarse.",
+    "retry": "Comprobar de nuevo"
   },
   "orderNumber": "Pedido {id}",
   "modelTitle": "Tu {model}",
   "material": "Material",
   "finish": "Acabado",
   "total": "Total",
-  "shippingAddress": "Dirección de envío"
+  "shippingAddress": "Dirección de envío",
+  "viewOrders": "Ver mis pedidos"
 }

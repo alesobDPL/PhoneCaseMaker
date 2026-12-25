@@ -33,7 +33,16 @@
   },
   "meta": {
     "title": "caseMaker",
-    "description": "Create a custom phone case with your image."
+    "description": "Create a custom phone case with your image.",
+    "pages": {
+      "home": "Create your custom case",
+      "upload": "Upload your image",
+      "design": "Customize your case",
+      "preview": "Review your order",
+      "orders": "My orders",
+      "thankYou": "Thank you for your order",
+      "dashboard": "Admin dashboard"
+    }
   },
   "footer": {
     "copyright": "© {year} All rights reserved",
@@ -80,5 +89,15 @@
     "errorTitle": "Could not sign you in",
     "errorDescription": "Sign in again to continue.",
     "retry": "Sign in again"
+  },
+  "skipToContent": "Skip to content",
+  "error": {
+    "title": "Something went wrong",
+    "description": "We could not load this page. Please try again.",
+    "retry": "Try again"
+  },
+  "loading": "Loading…",
+  "toast": {
+    "close": "Dismiss notification"
   }
 }

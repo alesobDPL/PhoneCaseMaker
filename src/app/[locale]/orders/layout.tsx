@@ -1,11 +1,19 @@
+import type { Metadata } from 'next'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server'
 import type { ReactNode } from 'react'
 import MaxWidthWrapper from '@/components/MaxWidthWrapper'
+import { getPageMetadata } from '@/lib/seo'
 
 type OrdersLayoutProps = {
   children: ReactNode
   params: Promise<{ locale: string }>
+}
+
+export async function generateMetadata({ params }: Pick<OrdersLayoutProps, 'params'>): Promise<Metadata> {
+  const { locale } = await params
+
+  return getPageMetadata(locale, 'orders', { noindex: true })
 }
 
 export default async function OrdersLayout({ children, params }: OrdersLayoutProps) {
