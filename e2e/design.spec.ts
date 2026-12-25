@@ -73,8 +73,8 @@ for (const viewport of viewports) {
           expect(image.y).toBeGreaterThanOrEqual(area.y)
           expect(image.x + image.width).toBeLessThanOrEqual(area.x + area.width)
           expect(image.y + image.height).toBeLessThanOrEqual(area.y + area.height)
-          expect(Math.abs(image.x + image.width / 2 - (area.x + area.width / 2))).toBeLessThan(3)
-          expect(Math.abs(image.y + image.height / 2 - (area.y + area.height / 2))).toBeLessThan(3)
+          expect(Math.abs(image.x + image.width / 2 - (area.x + area.width / 2))).toBeLessThanOrEqual(1)
+          expect(Math.abs(image.y + image.height / 2 - (area.y + area.height / 2))).toBeLessThanOrEqual(1)
           // the resize handles at the corners stay inside the canvas too
           expect(image.x - 10).toBeGreaterThanOrEqual(area.x)
           expect(image.y - 10).toBeGreaterThanOrEqual(area.y)
@@ -216,6 +216,103 @@ test.describe('loading errors', () => {
       await prisma.configuration.delete({ where: { id: configuration.id } })
     }
   })
+})
+
+type DrawCall = { canvasWidth: number; canvasHeight: number; x: number; y: number; width: number; height: number }
+
+// Records where the export draws the user image: the same numbers the manufacturing file gets.
+async function recordExportDraws(page: Page) {
+  await page.addInitScript(() => {
+    const draws: DrawCall[] = []
+    ;(window as unknown as { __draws: DrawCall[] }).__draws = draws
+    const original = CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+      if (args.length === 5) {
+        const [, x, y, width, height] = args as [unknown, number, number, number, number]
+        draws.push({ canvasWidth: this.canvas.width, canvasHeight: this.canvas.height, x, y, width, height })
+      }
+      return (original as (...a: unknown[]) => void).apply(this, args)
+    } as typeof original
+  })
+}
+
+// Saves, then compares what the export drew (scaled back to the screen) with the visible image.
+async function expectExportToMatchVisible(page: Page, frame: Locator) {
+  const getDraws = () => page.evaluate(() => (window as unknown as { __draws: DrawCall[] }).__draws)
+  const before = (await getDraws()).length
+  await page.getByRole('button', { name: design.continue }).click()
+  await expect.poll(async () => (await getDraws()).length).toBeGreaterThan(before)
+  const draw = (await getDraws())[before]
+  // the upload cannot succeed here: wait for the failed save to release the button
+  await expect(page.getByRole('button', { name: design.continue })).toBeEnabled({ timeout: 30_000 })
+
+  const [phoneCase, image] = await Promise.all([
+    box(page.getByAltText(design.phoneTemplateAlt, { exact: true })),
+    box(frame),
+  ])
+  const scaleX = phoneCase.width / draw.canvasWidth
+  const scaleY = phoneCase.height / draw.canvasHeight
+  expect(Math.abs(draw.x * scaleX - (image.x - phoneCase.x))).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(draw.y * scaleY - (image.y - phoneCase.y))).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(draw.width * scaleX - image.width)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(draw.height * scaleY - image.height)).toBeLessThanOrEqual(0.5)
+}
+
+async function dragFrom(page: Page, from: { x: number; y: number }, delta: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + delta.x / 2, from.y + delta.y / 2, { steps: 5 })
+  await page.mouse.move(from.x + delta.x, from.y + delta.y, { steps: 5 })
+  await page.mouse.up()
+}
+
+test.describe('the export matches what is visible', () => {
+  for (const viewport of viewports) {
+    test.describe(`at ${viewport.width}px`, () => {
+      test.use({ viewport })
+
+      for (const size of [{ width: 500, height: 500 }, { width: 4000, height: 3000 }]) {
+        test(`${size.width}x${size.height}: initial, dragged, resized and moved with the keyboard`, async ({ page, prisma, configurationId }) => {
+          void configurationId // issues the owner cookie
+          await recordExportDraws(page)
+          const configuration = await createConfiguration(prisma, size)
+          try {
+            const { canvas, frame } = await open(page, configuration.id)
+            // saving scrolls the page to the button, so bring the canvas back before each pointer gesture
+            const showCanvas = () => canvas.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+            const center = async () => {
+              await showCanvas()
+              const image = await box(frame)
+              return { x: image.x + image.width / 2, y: image.y + image.height / 2 }
+            }
+
+            await expectExportToMatchVisible(page, frame)
+
+            // after dragging
+            await dragFrom(page, await center(), { x: -10, y: -9 })
+            await expectExportToMatchVisible(page, frame)
+
+            // after resizing from the bottom-right handle
+            await showCanvas()
+            const image = await box(frame)
+            const widthBefore = image.width
+            await dragFrom(page, { x: image.x + image.width + 3, y: image.y + image.height + 3 }, { x: -18, y: -18 })
+            expect((await box(frame)).width).toBeLessThan(widthBefore)
+            await expectExportToMatchVisible(page, frame)
+
+            // after keyboard moves and zoom
+            await frame.focus()
+            await page.keyboard.press('ArrowRight')
+            await page.keyboard.press('Shift+ArrowDown')
+            await page.keyboard.type('+')
+            await expectExportToMatchVisible(page, frame)
+          } finally {
+            await prisma.configuration.delete({ where: { id: configuration.id } })
+          }
+        })
+      }
+    })
+  }
 })
 
 test('the export has the real resolution and stays under 4 MB', async ({ page, prisma, configurationId }) => {
