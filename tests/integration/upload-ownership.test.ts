@@ -57,6 +57,16 @@ describe('upload ownership', () => {
     expect(await db.configuration.count()).toBe(0)
   })
 
+  it.each(['http error', 'network error'])('rejects a failed download (%s) without creating a configuration', async kind => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      if (kind === 'network error') throw new TypeError('fetch failed')
+      return new Response(png, { status: 500 })
+    }))
+    const metadata = await prepareUpload({})
+    await expect(completeUpload(metadata, url)).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    expect(await db.configuration.count()).toBe(0)
+  })
+
   it.each([true, false])('creates the configuration from callback metadata (signed in=%s)', async signedIn => {
     const user = signedIn ? await createUser() : null
     mockKindeUser(user)

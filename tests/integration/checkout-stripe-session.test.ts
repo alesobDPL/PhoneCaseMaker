@@ -83,4 +83,43 @@ describe('stored Stripe checkout session', () => {
     if (outcome === 'failure') expect(warn).toHaveBeenCalledTimes(1)
     expect(await db.order.count()).toBe(2)
   })
+
+  it('leaves one open session after USD, EUR and back to USD', async () => {
+    const open = new Set<string>()
+    let created = 0
+    vi.mocked(sessions.create).mockReset().mockImplementation(async () => {
+      const id = `cs_${++created}`
+      open.add(id)
+      return session(id)
+    })
+    vi.mocked(sessions.retrieve).mockImplementation(async id => session(id, open.has(id) ? 'open' : 'expired'))
+    vi.mocked(sessions.expire).mockImplementation(async id => {
+      open.delete(id)
+      return session(id, 'expired')
+    })
+    const input = await checkoutInput()
+
+    await createCheckoutSession(input)
+    cookieStore.get.mockReturnValue({ value: 'eur' })
+    await createCheckoutSession(input)
+    cookieStore.get.mockReturnValue({ value: 'usd' })
+    const last = await createCheckoutSession(input)
+
+    expect(open.size).toBe(1)
+    expect('url' in last && last.url.endsWith([...open][0])).toBe(true)
+    expect(await db.order.count()).toBe(2)
+  })
+
+  it('expires the other currency session even when the stored session is still open', async () => {
+    const input = await checkoutInput()
+    await createCheckoutSession(input)
+    cookieStore.get.mockReturnValue({ value: 'eur' })
+    await createCheckoutSession(input)
+    vi.mocked(sessions.expire).mockClear()
+    cookieStore.get.mockReturnValue({ value: 'usd' })
+    vi.mocked(sessions.retrieve).mockImplementation(async id => session(id))
+
+    expect(await createCheckoutSession(input)).toEqual({ url: session('cs_A').url })
+    expect(sessions.expire).toHaveBeenCalledExactlyOnceWith('cs_B')
+  })
 })
