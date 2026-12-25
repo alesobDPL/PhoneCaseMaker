@@ -1,9 +1,18 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-import { localeAlternates } from '@/lib/seo'
+import { getPageMetadata } from '@/lib/seo'
 
-export const metadata: Metadata = { alternates: localeAlternates('/configure/upload') }
+type UploadLayoutProps = {
+  children: ReactNode
+  params: Promise<{ locale: string }>
+}
 
-export default function UploadLayout({ children }: { children: ReactNode }) {
+export async function generateMetadata({ params }: Pick<UploadLayoutProps, 'params'>): Promise<Metadata> {
+  const { locale } = await params
+
+  return getPageMetadata(locale, 'upload', { pathname: '/configure/upload' })
+}
+
+export default function UploadLayout({ children }: Pick<UploadLayoutProps, 'children'>) {
   return children
 }

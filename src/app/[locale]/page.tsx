@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { localeAlternates } from "@/lib/seo";
+import { getPageMetadata } from "@/lib/seo";
 import MaxWidthWrapper from "@/components/MaxWidthWrapper";
 import DemoBanner from "@/components/DemoBanner";
 import Phone from "@/components/Phone";
@@ -11,8 +11,10 @@ import { Reviews } from "@/components/Reviews";
 import { Link } from "@/i18n/navigation";
 import { buttonVariants } from "@/components/ui/button";
 
-export function generateMetadata(): Metadata {
-  return { alternates: localeAlternates('/') };
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+
+  return getPageMetadata(locale, 'home', { pathname: '/' });
 }
 
 export default async function Home() {
