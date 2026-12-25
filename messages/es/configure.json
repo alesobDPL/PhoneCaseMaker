@@ -6,7 +6,7 @@
     "toUpload": "para subirlo",
     "clickToUpload": "Haz clic para subir",
     "orDragAndDrop": "o arrastra y suelta el archivo",
-    "supportedFormats": "PNG, JPG, JPEG",
+    "supportedFormats": "PNG, JPG, JPEG, WEBP",
     "heading": "Sube tu imagen",
     "dropzoneAria": "Zona para subir una imagen: haz clic o suelta un archivo aquí",
     "progressAria": "Progreso de la subida"

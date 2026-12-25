@@ -6,7 +6,7 @@
     "toUpload": "to upload it",
     "clickToUpload": "Click to upload",
     "orDragAndDrop": "or drag and drop",
-    "supportedFormats": "PNG, JPG, JPEG",
+    "supportedFormats": "PNG, JPG, JPEG, WEBP",
     "heading": "Upload your image",
     "dropzoneAria": "Image upload area: click or drop a file here",
     "progressAria": "Upload progress"

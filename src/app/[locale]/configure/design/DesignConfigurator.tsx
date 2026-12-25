@@ -137,6 +137,9 @@ const DesignConfigurator = ({
   const { width: imageWidth, height: imageHeight } = imageDimensions
   const [frame, setFrame] = useState<Frame | null>(null)
   const initialFrameRef = useRef<Frame | null>(null)
+  // `Rnd` reports and expects positions from the outer edge of the container border;
+  // `frame` and `crop.ts` use the inner edge (clientLeft / clientTop).
+  const [containerBorder, setContainerBorder] = useState({ left: 0, top: 0 })
   const [imageFailed, setImageFailed] = useState(false)
   const [imageAttempt, setImageAttempt] = useState(0)
 
@@ -152,6 +155,7 @@ const DesignConfigurator = ({
   useEffect(() => {
     const initial = fitImageToCanvas({ width: imageWidth, height: imageHeight }, getCanvasSize())
     initialFrameRef.current = initial
+    setContainerBorder({ left: containerRef.current!.clientLeft, top: containerRef.current!.clientTop })
     setFrame(initial)
   }, [imageWidth, imageHeight, getCanvasSize])
 
@@ -284,18 +288,18 @@ const DesignConfigurator = ({
 
         {frame ? (
           <Rnd
-            position={{ x: frame.x, y: frame.y }}
+            position={{ x: frame.x + containerBorder.left, y: frame.y + containerBorder.top }}
             size={{ width: frame.width, height: frame.height }}
             onResizeStop={(_, __, ref, ___, { x, y }) => {
               setFrame({
-                x,
-                y,
+                x: x - containerBorder.left,
+                y: y - containerBorder.top,
                 width: parseFloat(ref.style.width),
                 height: parseFloat(ref.style.height),
               })
             }}
             onDragStop={(_, { x, y }) => {
-              setFrame((current) => current && { ...current, x, y })
+              setFrame((current) => current && { ...current, x: x - containerBorder.left, y: y - containerBorder.top })
             }}
             className='absolute z-20 border-[3px] border-primary'
             lockAspectRatio={imageDimensions.width / imageDimensions.height}
