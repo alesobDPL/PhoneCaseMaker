@@ -116,9 +116,6 @@ docs/assets/            Generated portfolio screenshots
 .github/workflows/      CI checks and end-to-end job
 ```
 
-## Credits
+## Engineering focus
 
-The project started from a **public YouTube tutorial**.
-<!-- TODO(owner): enlace al tutorial -->
-
-The portfolio work adds idempotent payment processing, integer-cent money handling, server-side authorization, the dashboard with demo mode and immutable sample orders, automated tests, and CI. The original storefront/configurator foundation comes from the tutorial; these engineering additions are the project's own work.
+This project's work centres on idempotent payment processing, integer-cent money handling, server-side authorization, the dashboard with demo mode and immutable sample orders, automated tests, and CI.

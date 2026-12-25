@@ -116,9 +116,6 @@ docs/assets/            Capturas generadas para el portafolio
 .github/workflows/      Verificaciones de CI y job end-to-end
 ```
 
-## Créditos
+## Enfoque de ingeniería
 
-El proyecto partió de **un tutorial público de YouTube**.
-<!-- TODO(owner): enlace al tutorial -->
-
-El trabajo propio del portafolio añade el pago idempotente, el dinero en centavos enteros, la autorización en el servidor, el panel con modo demo y pedidos de ejemplo no modificables, las pruebas automatizadas y CI. La base de la tienda y del configurador procede del tutorial; estas mejoras de ingeniería son aportes propios del proyecto.
+El trabajo de este proyecto se centra en el pago idempotente, el dinero en centavos enteros, la autorización en el servidor, el panel con modo demo y pedidos de ejemplo no modificables, las pruebas automatizadas y CI.
