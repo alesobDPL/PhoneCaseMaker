@@ -4,11 +4,11 @@ Configurador de fundas personalizadas: el usuario sube una imagen, la ajusta sob
 
 ## Estado actual · actualizado 2026-12-25
 
-- **Fase:** producción estable (S1 desplegado el 2026-11-30); mejoras de los lotes 0 a 2 integradas en la rama `feat/mejoras-l0-l2`, **sin merge a `main` ni despliegue** (pendiente del propietario).
+- **Fase:** producción estable (S1 desplegado el 2026-11-30); mejoras de los lotes 0 a 2 integradas en `main` (merge 29c30db, 2026-12-25), **local: sin push ni despliegue** (pendiente del propietario).
 - **Funcionalidad activa:** ninguna. F6 Idiomas ES/EN, F7 "Mis pedidos" y F8 Multimoneda terminadas: [spec](superpowers/specs/2026-11-25-idiomas-pedidos-multimoneda-design.md) y [plan](superpowers/plans/2026-11-25-idiomas-pedidos-multimoneda.md) **Aprobados** el 2026-11-25; [ADR-001](decisiones/ADR-001-idiomas-next-intl-prefijo-url.md), [ADR-002](decisiones/ADR-002-multimoneda-lista-fija-unidad-menor.md) y [ADR-003](decisiones/ADR-003-verificacion-de-sesion.md) aprobados.
 - **Lote en curso:** ninguno. Lote S1 (seguridad, E22 a E26) completo: integrado, publicado (push d648845) y desplegado en Vercel el 2026-11-30.
 - **Último avance:** variables `ADMIN_USER_ID` y `KINDE_AUDIENCE` definidas en Vercel por el propietario; migraciones `20261127120000_configuration_owner_order_snapshot` y `20261127130000_order_stripe_session` aplicadas en producción (conexión directa de Neon) antes del push; push de `main` (d648845) y despliegue correcto. Verificado en producción: `/es`, `/en` y `/es/configure/upload` responden 200; cabeceras de seguridad presentes (CSP en Report-Only); el login rechaza con 400 una redirección a un dominio externo y redirige a Kinde en el caso normal; `/es/dashboard` y `/es/thank-you` dan 404 sin sesión, como se diseñó.
-- **Bloqueos:** ninguno. Pendiente del propietario: merge de `feat/mejoras-l0-l2` a `main` (conviene correr e2e antes) y decisiones sobre los lotes 3 a 5. Nota: con `next start` en local UploadThing falla (no alcanza localhost); usar `next dev`.
+- **Bloqueos:** ninguno. Pendiente del propietario: push y despliegue de `main` (al desplegar, regla de Vercel Firewall para `/api/csp-report`; el `node_modules` del checkout principal está desactualizado, uploadthing 7.1.0 frente a ^7.7.4, hay que reinstalar antes de probar ahí), y decisiones sobre los lotes 3 a 5 y los hallazgos H3–H5 y H7–H11 de la revisión final (documento privado). Nota: con `next start` en local UploadThing falla (no alcanza localhost); usar `next dev`.
 - **Siguiente paso:**
   1. Opcional: compra de prueba en producción solo con el sí del propietario y claves de prueba; hoy el webhook real de Stripe en producción no se ha ejercitado con F6–F8.
   2. E20 (R2) y E21 (R6) integrados, publicados (push b25b520) y desplegados el 2026-11-27; `hreflang`, `x-default` y `metadataBase` verificados en producción. Sin migración. Worktrees y ramas eliminados. Mejora futura (fuera de alcance): limpiar pedidos sin pagar antiguos y expirar sesiones previas de Stripe ([ADR-004](decisiones/ADR-004-pedido-inmutable-en-monto-y-moneda.md)).
@@ -28,7 +28,7 @@ Configurador de fundas personalizadas: el usuario sube una imagen, la ajusta sob
 | E24 subida-segura | S1 | integrado en `main` (81b49f6) y desplegado | — (rama y worktree sin borrar) |
 | E25 admin-demo-login | S1 | integrado en `main` (89f0903) y desplegado | — (rama y worktree sin borrar) |
 | E26 sesión-única-cabeceras | S1 | integrado en `main` (231f3a4) y desplegado | — (rama y worktree sin borrar) |
-| E27 a E33 mejoras | M0 a M2 | integrados en `feat/mejoras-l0-l2` (b51cec3); no en `main` | Merge a `main` con sí del propietario; después, borrar ramas y worktrees |
+| E27 a E33 mejoras | M0 a M2 | integrados en `main` (merge 29c30db), sin push ni despliegue | Push y despliegue con sí del propietario; borrar ramas y worktrees (pendiente) |
 
 E1 a E4 están integrados en `main`; E6 también (2026-11-25), ya publicado.
 
