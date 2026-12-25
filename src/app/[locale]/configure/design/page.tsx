@@ -22,6 +22,7 @@ const Page = async ({ params, searchParams }: PageProps) => {
     where: { id, ...ownerWhere(owner) },
     select: {
       id: true, imageUrl: true, width: true, height: true,
+      color: true, model: true, material: true, finish: true,
       Order: { where: { isPaid: true }, select: { id: true }, take: 1 },
     },
   });
@@ -35,7 +36,7 @@ const Page = async ({ params, searchParams }: PageProps) => {
     redirect(`/${locale}/configure/preview?id=${encodeURIComponent(configuration.id)}`)
   }
 
-  const { imageUrl, width, height } = configuration;
+  const { imageUrl, width, height, color, model, material, finish } = configuration;
   const currency = await getCurrencyPreference()
 
   return (
@@ -44,6 +45,7 @@ const Page = async ({ params, searchParams }: PageProps) => {
       currency={currency}
       imageDimensions={{ width, height }}
       imageUrl={imageUrl}
+      savedOptions={{ color, model, material, finish }}
     />
   );
 }
