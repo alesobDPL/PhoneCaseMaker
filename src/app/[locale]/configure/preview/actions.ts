@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { getConfigurationOwner, ownerWhere } from '@/lib/configurations/owner'
 import { PRICE_LIST } from '@/config/products'
 import { db } from '@/db'
+import { ensureSessionUser } from '@/lib/auth/ensure-user'
 import { routing } from '@/i18n/routing'
 import { getCurrencyPreference } from '@/lib/currency-preference'
 import { snapshotFromConfiguration } from '@/lib/orders/order-snapshot'
@@ -48,8 +49,11 @@ export async function createCheckoutSession(
   if (!parsed.success) return { error: 'not_found' }
   const { configId, locale } = parsed.data
   const owner = await getConfigurationOwner()
-  const { userId } = owner
-  if (!userId) return { error: 'unauthenticated' }
+  if (!owner.userId) return { error: 'unauthenticated' }
+  // First visit through "My orders" skips the auth callback, so the User row may not exist yet.
+  const user = await ensureSessionUser()
+  if (!user) return { error: 'unauthenticated' }
+  const { id: userId } = user
 
   const configuration = await db.configuration.findUnique({ where: { id: configId, ...ownerWhere(owner) } })
   if (!configuration) return { error: 'not_found' }
@@ -64,32 +68,47 @@ export async function createCheckoutSession(
       where: { id: configId, userId: null, guestTokenHash: owner.tokenHash },
       data: { userId },
     })
-    if (count === 0) return { error: 'not_found' }
+    if (count === 0) {
+      // A simultaneous call may have claimed it for this same user already.
+      const claimed = await db.configuration.findUnique({
+        where: { id: configId, userId }, select: { id: true },
+      })
+      if (!claimed) return { error: 'not_found' }
+    }
   }
 
   const { amount, currency } = calculatePrice(snapshot, preferredCurrency)
   const { default: messages } = await import(`../../../../../messages/${locale}/configure.json`)
   const t = createTranslator({ locale, messages, namespace: 'checkout' })
 
-  const existing = await db.order.findFirst({
-    where: {
-      userId,
-      configurationId: configuration.id,
-      isPaid: false,
-      currency,
-      amountCents: amount,
-      ...snapshot,
-    },
-    orderBy: { createdAt: 'desc' },
-    select: { id: true, stripeSessionId: true },
+  // Serialize find-or-create per user and configuration so simultaneous calls share one unpaid order.
+  const { id: orderId, stripeSessionId } = await db.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`checkout:${userId}:${configuration.id}`}))`
+    const existing = await tx.order.findFirst({
+      where: {
+        userId,
+        configurationId: configuration.id,
+        isPaid: false,
+        currency,
+        amountCents: amount,
+        ...snapshot,
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, stripeSessionId: true },
+    })
+    return existing ?? tx.order.create({
+      data: { amountCents: amount, currency, userId, configurationId: configuration.id, ...snapshot },
+      select: { id: true, stripeSessionId: true },
+    })
   })
-
-  const { id: orderId, stripeSessionId } = existing ?? await db.order.create({
-    data: { amountCents: amount, currency, userId, configurationId: configuration.id, ...snapshot },
-    select: { id: true, stripeSessionId: true },
-  })
+  const withOtherSessionsExpired = async (url: string) => {
+    await expireOtherSessions(userId, configuration.id, orderId).catch(() => {
+      console.warn('Unable to look up previous checkout sessions', { orderId })
+    })
+    return { url }
+  }
   const storedUrl = await openSessionUrl(stripeSessionId)
-  if (storedUrl) return { url: storedUrl }
+  if (storedUrl) return withOtherSessionsExpired(storedUrl)
 
   const baseUrl = `${process.env.NEXT_PUBLIC_SERVER_URL}/${locale}`
   try {
@@ -127,12 +146,7 @@ export async function createCheckoutSession(
       url = current && !current.isPaid ? await openSessionUrl(current.stripeSessionId) : null
     }
     if (!url) return { error: 'stripe_error' }
-    if (!existing) {
-      await expireOtherSessions(userId, configuration.id, orderId).catch(() => {
-        console.warn('Unable to look up previous checkout sessions', { orderId })
-      })
-    }
-    return { url }
+    return await withOtherSessionsExpired(url)
   } catch {
     return { error: 'stripe_error' }
   }
