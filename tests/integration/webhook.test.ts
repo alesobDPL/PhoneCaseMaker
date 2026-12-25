@@ -226,6 +226,48 @@ describe('checkout webhook', () => {
     await expectNoPaymentWrites(order.id)
   })
 
+  it('logs only the order and session ids after a successful payment', async () => {
+    const order = await createOrder()
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    expect((await POST(signedStripeRequest(completedEvent(order)))).status).toBe(200)
+
+    expect(info).toHaveBeenCalledExactlyOnceWith(expect.any(String), { orderId: order.id, sessionId: 'cs_test_checkout' })
+    const logged = JSON.stringify([...info.mock.calls, ...warn.mock.calls, ...error.mock.calls])
+    for (const personal of ['customer@example.com', 'Billing Customer', 'Shipping Customer', 'Street', 'Boston', 'Santiago', '8320000'])
+      expect(logged).not.toContain(personal)
+    expect(warn).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  it('does not log a payment for repeated or ignored events', async () => {
+    const order = await createOrder()
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    await POST(signedStripeRequest(completedEvent(order)))
+    await POST(signedStripeRequest(completedEvent(order)))
+    await POST(signedStripeRequest(completedEvent(order, null)))
+    expect(info).toHaveBeenCalledTimes(1)
+  })
+
+  it('logs unexpected errors as name and message, not the whole error object', async () => {
+    const order = await createOrder()
+    const failure = Object.assign(new Error('Database unavailable'), {
+      customer: { email: 'customer@example.com', address: '100 Billing Street' },
+    })
+    vi.spyOn(db, '$transaction').mockRejectedValueOnce(failure)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    expect((await POST(signedStripeRequest(completedEvent(order)))).status).toBe(500)
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.any(String), { name: 'Error', message: 'Database unavailable' })
+    expect(error.mock.calls[0]).not.toContain(failure)
+    expect(JSON.stringify(error.mock.calls)).not.toContain('customer@example.com')
+  })
+
   it('returns the handler result for paid, repeated and ignored sessions', async () => {
     const order = await createOrder()
     const session = completedEvent(order).data.object as unknown as Stripe.Checkout.Session

@@ -13,7 +13,15 @@ const contentSecurityPolicy = [
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "object-src 'none'",
+  'report-uri /api/csp-report',
+  'report-to csp-endpoint',
 ].join('; ')
+
+const reportTo = JSON.stringify({
+  group: 'csp-endpoint',
+  max_age: 10886400,
+  endpoints: [{ url: '/api/csp-report' }],
+})
 
 export const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -21,4 +29,6 @@ export const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
   { key: 'Content-Security-Policy-Report-Only', value: contentSecurityPolicy },
+  { key: 'Reporting-Endpoints', value: 'csp-endpoint="/api/csp-report"' },
+  { key: 'Report-To', value: reportTo },
 ]
