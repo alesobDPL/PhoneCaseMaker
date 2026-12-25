@@ -99,4 +99,55 @@ describe('configuration ownership', () => {
       .rejects.toThrow('redirect')
     expect(redirect).toHaveBeenCalledWith(`/${locale}/configure/preview?id=${id}`)
   })
+
+  describe('preview page', () => {
+    beforeEach(() => { vi.mocked(redirect).mockClear() })
+    const incomplete = [
+      ['croppedImageUrl', { croppedImageUrl: null }],
+      ['model', { model: null }],
+      ['color', { color: null }],
+      ['material', { material: null }],
+      ['finish', { finish: null }],
+    ] as const
+    const preview = (id: string, locale = 'es') =>
+      PreviewPage({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({ id }) })
+
+    it.each(incomplete.flatMap(([field, data]) => ['es', 'en'].map(locale => [field, data, locale] as const)))(
+      'redirects to design when %s is missing (%s)', async (_field, data, locale) => {
+        const { id } = await createConfiguration({ guestTokenHash, ...data })
+        cookieStore.get.mockReturnValue({ value: token })
+        await expect(preview(id, locale)).rejects.toThrow('redirect')
+        expect(redirect).toHaveBeenCalledWith(`/${locale}/configure/design?id=${id}`)
+      },
+    )
+
+    it('returns not found for an incomplete configuration with a paid order', async () => {
+      const { id } = await createConfiguration({ guestTokenHash, croppedImageUrl: null })
+      await createOrder({ configurationId: id, isPaid: true })
+      cookieStore.get.mockReturnValue({ value: token })
+      await expect(preview(id)).rejects.toThrow('not found')
+      expect(redirect).not.toHaveBeenCalled()
+    })
+
+    it('returns not found, not a redirect, for a non-owner of an incomplete configuration', async () => {
+      const { id } = await createConfiguration({ guestTokenHash, croppedImageUrl: null })
+      cookieStore.get.mockReturnValue({ value: newOwnerToken() })
+      await expect(preview(id)).rejects.toThrow('not found')
+      expect(redirect).not.toHaveBeenCalled()
+    })
+
+    it('passes only the preview fields to the client component', async () => {
+      const user = await createUser()
+      const configuration = await createConfiguration({ guestTokenHash, userId: user.id })
+      mockKindeUser(user)
+      const element = await preview(configuration.id) as { props: { configuration: Record<string, unknown> } }
+      const { id, color, model, finish, material, croppedImageUrl } = configuration
+      expect(element.props.configuration).toEqual({ id, color, model, finish, material, croppedImageUrl })
+      const serialized = JSON.stringify(element.props)
+      expect(serialized).not.toContain('guestTokenHash')
+      expect(serialized).not.toContain(guestTokenHash)
+      expect(serialized).not.toContain('userId')
+      expect(serialized).not.toContain(user.id)
+    })
+  })
 })

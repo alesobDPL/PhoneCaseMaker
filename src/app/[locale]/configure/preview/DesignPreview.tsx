@@ -8,25 +8,54 @@ import { formatMoney } from '@/lib/money'
 import { calculatePrice } from '@/lib/pricing'
 import { cn } from '@/lib/utils'
 import { COLORS, MODELS } from '@/validators/option-validators'
-import type { Configuration } from '@prisma/client'
+import type { CaseColor, CaseFinish, CaseMaterial, PhoneModel } from '@prisma/client'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowRight, Check } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Confetti from "react-dom-confetti"
 import { createCheckoutSession, type CheckoutErrorCode } from './actions'
 import { useToast } from '@/hooks/use-toast'
 import LoginModal from '@/components/LoginModal'
 
-const DesignPreview = ({ configuration, currency }: { configuration: Configuration; currency: Currency }) => {
+export type PreviewConfiguration = {
+  id: string
+  color: CaseColor
+  model: PhoneModel
+  finish: CaseFinish
+  material: CaseMaterial
+  croppedImageUrl: string
+}
+
+const DesignPreview = ({ configuration, currency }: { configuration: PreviewConfiguration; currency: Currency }) => {
   const locale = useLocale()
   const t = useTranslations('configure')
   const { toast } = useToast()
-  const { id, color, model, finish, material } = configuration
+  const { id, color, model, finish, material, croppedImageUrl } = configuration
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
 
   const [showConfetti, setShowConfetti] = useState<boolean>(false)
-  useEffect(() => setShowConfetti(true))
+  useEffect(() => {
+    setShowConfetti(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  }, [])
+
+  // The ref blocks a second click that lands before React repaints the disabled button.
+  const checkoutLocked = useRef(false)
+  const [isLeaving, setIsLeaving] = useState(false)
+
+  function unlockCheckout() {
+    checkoutLocked.current = false
+    setIsLeaving(false)
+  }
+
+  useEffect(() => {
+    // Coming back with the browser's Back button restores the page from cache with the button still blocked.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) unlockCheckout()
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [])
 
   const tw = COLORS.find((supportedColor) => supportedColor.value === color)?.tw
   const modelLabel = MODELS.options.find(({ value }) => value === model)?.label
@@ -41,14 +70,17 @@ const DesignPreview = ({ configuration, currency }: { configuration: Configurati
     })
   }
 
-  const { mutate: createPaymentSession } = useMutation({
+  const { mutate: createPaymentSession, isPending } = useMutation({
     mutationKey: ['get-checkout-session'],
     mutationFn: () => createCheckoutSession({ configId: id, locale }),
     onSuccess: (result) => {
       if ('url' in result && result.url) {
+        setIsLeaving(true)
         window.location.href = result.url
         return
       }
+
+      unlockCheckout()
 
       const error = 'error' in result ? result.error : undefined
       switch (error) {
@@ -65,12 +97,24 @@ const DesignPreview = ({ configuration, currency }: { configuration: Configurati
           showCheckoutError('stripe_error')
       }
     },
-    onError: () => showCheckoutError('stripe_error'),
+    onError: () => {
+      unlockCheckout()
+      showCheckoutError('stripe_error')
+    },
   })
   
+  const isBusy = isPending || isLeaving
+
+  function handleCheckout() {
+    if (checkoutLocked.current) return
+    checkoutLocked.current = true
+    createPaymentSession()
+  }
+
   return (
     <>
       <div 
+        data-testid='confetti'
         aria-hidden="true"
         className='pointer-events-none selected-none absolute inset-0 
         overflow-hidden flex justify-center'>
@@ -91,13 +135,13 @@ const DesignPreview = ({ configuration, currency }: { configuration: Configurati
         md:row-end-2'>
           <Phone
             className={cn(`bg-${tw}`)}
-            imgSrc={configuration.croppedImageUrl!}/>
+            imgSrc={croppedImageUrl}/>
         </div>
 
         <div className='mt-6 sm:col-span-9 sm:mt-0 md:row-end-1'>
-          <h3 className='text-3xl font-bold tracking-tight text-gray-900'>
-            {modelLabel ? t('preview.title', { model: modelLabel }) : t('checkoutErrors.incomplete.title')}
-           </h3>
+          <h1 className='text-3xl font-bold tracking-tight text-gray-900'>
+            {t('preview.title', { model: modelLabel ?? model })}
+           </h1>
            <div className='mt-3 flex items-center gap-1.5 text-base'>
             <Check aria-hidden='true' className='h-4 w-4 text-green-500'/>
             {t('preview.inStock')}
@@ -165,12 +209,18 @@ const DesignPreview = ({ configuration, currency }: { configuration: Configurati
               </div>
             </div>
 
-            <div className='mt-8 flex justify-end pb-12'>
-              <Button onClick={() => createPaymentSession()}
+            <div className='mt-8 flex flex-col items-end gap-3 pb-12'>
+              <Button onClick={handleCheckout}
+                disabled={isBusy}
+                aria-busy={isBusy}
+                isLoading={isBusy}
                 className='px-4 sm:px-6 lg:px-8 '>
                 {t('preview.checkout')}
                 <ArrowRight aria-hidden='true' className='h-4 w-4 ml-1.5'/>
               </Button>
+              <p role='status' className='text-sm text-gray-600'>
+                {isBusy ? t('preview.redirecting') : null}
+              </p>
             </div>
           </div>
         </div>

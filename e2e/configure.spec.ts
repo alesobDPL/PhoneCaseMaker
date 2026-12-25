@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import enCommon from '../messages/en/common.json'
 import en from '../messages/en/configure.json'
 import esCommon from '../messages/es/common.json'
 import es from '../messages/es/configure.json'
 import { isValidOwnerToken, OWNER_COOKIE } from '../src/lib/configurations/owner-cookie'
+import type { Page, Route } from '@playwright/test'
 import { expect, test } from './fixtures'
 
 test.use({ locale: 'en-US' })
@@ -107,3 +109,101 @@ for (const { locale, browserLocale, common, configure } of languages) {
     })
   })
 }
+
+for (const { locale, browserLocale, configure } of languages) {
+  test.describe(`${locale} preview`, () => {
+    test.use({ locale: browserLocale })
+
+    test('has one h1 with the model and sends no internal data to the browser', async ({ page, configurationId }) => {
+      const response = await page.goto(`/${locale}/configure/preview?id=${configurationId}`)
+      const html = await response!.text()
+      const hash = createHash('sha256').update(process.env.E2E_CONFIG_OWNER_TOKEN!).digest('hex')
+      expect(html).not.toContain('guestTokenHash')
+      expect(html).not.toContain(hash)
+      expect(html).not.toContain('userId')
+
+      const heading = page.getByRole('heading', { level: 1 })
+      await expect(heading).toHaveCount(1)
+      await expect(heading).toHaveText(configure.preview.title.replace('{model}', 'iPhone 15'))
+    })
+
+    test('sends the design back to the configurator when it is incomplete', async ({ page, prisma }) => {
+      const token = process.env.E2E_CONFIG_OWNER_TOKEN!
+      const { id } = await prisma.configuration.create({
+        data: {
+          guestTokenHash: createHash('sha256').update(token).digest('hex'),
+          width: 500,
+          height: 500,
+          imageUrl: '/samples/case-2.png',
+          croppedImageUrl: null,
+          model: 'iphone15',
+          color: 'black',
+          material: 'polycarbonate',
+          finish: 'textured',
+        },
+      })
+      try {
+        await page.context().addCookies([{
+          name: OWNER_COOKIE, value: token, domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax',
+        }])
+        await page.goto(`/${locale}/configure/preview?id=${id}`)
+        await expect(page).toHaveURL(new RegExp(`/${locale}/configure/design\\?id=${id}$`))
+      } finally {
+        await prisma.configuration.delete({ where: { id } })
+      }
+    })
+
+    test('blocks a double click on checkout, shows the wait and recovers from a failure', async ({
+      page, configurationId, createUser, signedInAs,
+    }) => {
+      await signedInAs(await createUser())
+      const held: Route[] = []
+      await page.route(/\/configure\/preview/, route => {
+        const request = route.request()
+        if (request.method() === 'POST' && request.headers()['next-action']) held.push(route)
+        else void route.fallback()
+      })
+      await page.goto(`/${locale}/configure/preview?id=${configurationId}`)
+
+      const checkout = page.getByRole('button', { name: configure.preview.checkout })
+      await checkout.evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
+
+      await expect(checkout).toBeDisabled()
+      await expect(checkout).toHaveAttribute('aria-busy', 'true')
+      await expect(page.locator('p[role="status"]')).toHaveText(configure.preview.redirecting)
+      await expect.poll(() => held.length).toBe(1)
+      await page.waitForTimeout(500)
+      expect(held).toHaveLength(1)
+
+      await held[0].abort('failed')
+      await expect(page.getByText(configure.checkoutErrors.stripe_error.title, { exact: true })).toBeVisible()
+      await expect(checkout).toBeEnabled()
+      await expect(checkout).toHaveAttribute('aria-busy', 'false')
+      await expect(page.locator('p[role="status"]')).toBeEmpty()
+    })
+  })
+}
+
+test.describe('preview confetti', () => {
+  const particles = (page: Page) => page.getByTestId('confetti').locator('div > div')
+
+  test.describe('with reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' })
+
+    test('creates no particles', async ({ page, configurationId }) => {
+      await page.goto(`/en/configure/preview?id=${configurationId}`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await page.waitForTimeout(800)
+      await expect(particles(page)).toHaveCount(0)
+    })
+  })
+
+  test.describe('without a motion preference', () => {
+    test.use({ reducedMotion: 'no-preference' })
+
+    test('creates particles', async ({ page, configurationId }) => {
+      await page.goto(`/en/configure/preview?id=${configurationId}`)
+      await expect.poll(() => particles(page).count()).toBeGreaterThan(0)
+    })
+  })
+})
