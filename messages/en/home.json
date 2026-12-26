@@ -5,12 +5,13 @@
     "durableMaterial": "High-quality, durable material.",
     "printGuarantee": "5-year print guarantee.",
     "supportedModels": "Modern iPhone models supported.",
-    "happyCustomers": "<count>1,250</count> Happy customers",
-    "customerPhotoAlt": "Customer photo"
+    "sampleRating": "Sample rating",
+    "customerPhotoAlt": "Sample photo"
   },
   "testimonials": {
     "title": "What our <accent>customers</accent> say",
-    "verifiedPurchase": "Verified Purchase",
+    "disclaimer": "Fictional reviews, written as examples for this demo.",
+    "sampleReview": "Sample review",
     "photoAlt": "Photo of {name}",
     "jonathan": {
       "name": "Jonathan",

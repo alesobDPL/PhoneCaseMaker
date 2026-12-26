@@ -139,6 +139,19 @@ describe('route metadata', () => {
     }
   })
 
+  it('gives the privacy page its own title, canonical and language alternates', async () => {
+    const { generateMetadata } = await import('@/app/[locale]/privacy/page')
+
+    for (const locale of ['es', 'en']) {
+      const metadata = await generateMetadata(params(locale))
+
+      expect(metadata.title).toBe(`common.meta.pages.privacy@${locale}`)
+      expect(metadata.alternates?.canonical).toBe(`/${locale}/privacy`)
+      expect(metadata.alternates?.languages).toEqual({ es: '/es/privacy', en: '/en/privacy', 'x-default': '/privacy' })
+      expect(metadata.robots).toEqual({ index: true, follow: true })
+    }
+  })
+
   it('gives the design and preview pages their own noindex titles', async () => {
     const design = await import('@/app/[locale]/configure/design/layout')
     const preview = await import('@/app/[locale]/configure/preview/layout')
