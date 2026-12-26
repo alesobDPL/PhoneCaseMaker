@@ -53,10 +53,8 @@ export default function ThankYou({ order }: { order: OrderSummary }) {
         const { isPaid } = await getPaymentStatus({ orderId: order.id })
         if (!active) return
         failures = 0
-        if (isPaid) {
-          stop()
-          router.refresh()
-        }
+        // Keep polling: the effect stops itself once the refreshed order arrives paid.
+        if (isPaid) router.refresh()
       } catch {
         if (!active) return
         failures += 1
