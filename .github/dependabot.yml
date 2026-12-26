@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Major versions are reviewed by hand.
+      - dependency-name: '*'
+        update-types:
+          - version-update:semver-major
+      # Pinned on purpose.
+      - dependency-name: '@kinde-oss/kinde-auth-nextjs'
+      - dependency-name: jose
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
