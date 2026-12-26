@@ -33,7 +33,7 @@ Configurador de fundas personalizadas: el usuario sube una imagen, la ajusta sob
 | E34 vista-previa, E35 gracias, E36 subida | 3 | integrados (f63f56b) | — (worktrees y ramas en pie hasta autorización) |
 | E37 errores-y-carga, E38 tokens-y-componentes, E39 ci-y-readme | 4 | integrados (65a0993) | — (worktrees y ramas en pie hasta autorización) |
 | E40 privacidad-y-testimonios | 4b | integrado (21f1d3b) | — (worktree y rama en pie hasta autorización) |
-| E41 correcciones-revision-final | 4c | integrado (bee30d3) | Renovar capturas (`npm run screenshots`); después lote 5 |
+| E41 correcciones-revision-final | 4c | integrado (bee30d3) | Capturas renovadas (b04a135); después lote 5 |
 
 E1 a E4 están integrados en `main`; E6 también (2026-11-25), ya publicado.
 
