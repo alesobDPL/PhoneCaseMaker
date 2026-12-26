@@ -127,11 +127,7 @@ export default async function Home() {
                           <Star aria-hidden="true" className="h-4 w-4 text-primary
                           fill-primary"/>
                         </div>
-                          <p>
-                            {t.rich('hero.happyCustomers', {
-                              count: (chunks) => <span className="font-semibold">{chunks}</span>,
-                            })}
-                          </p>
+                          <p>{t('hero.sampleRating')}</p>
                       </div>
                   </div>
 
@@ -171,22 +167,25 @@ export default async function Home() {
 
       <section className="bg-slate-100 py-24">
         <MaxWidthWrapper className="flex flex-col items-center gap-16 sm:gap-32">
-          <div className="flex flex-col lg:flex-row items-center gap-4
-          sm:gap-6">
-            <h2 className="order-1 mt-2 tracking-tight text-center
-            text-balance !leading-tight font-bold text-5xl md:text-6xl
-            text-gray-900">
-              {t.rich('testimonials.title', {
-                accent: (chunks) => (
-                  <span className="relative px-2">
-                    {chunks}
-                    <Icons.underline className="hidden sm:block pointer-events-none
-                    absolute inset-x-0 -bottom-6 text-primary"/>
-                  </span>
-                ),
-              })}
-            </h2>
-            <Image src="/snake-2.png" alt="" width={761} height={675} sizes="96px" className="w-24 order-0 lg:order-2"/>
+          <div className="flex flex-col items-center gap-8">
+            <div className="flex flex-col lg:flex-row items-center gap-4
+            sm:gap-6">
+              <h2 className="order-1 mt-2 tracking-tight text-center
+              text-balance !leading-tight font-bold text-5xl md:text-6xl
+              text-gray-900">
+                {t.rich('testimonials.title', {
+                  accent: (chunks) => (
+                    <span className="relative px-2">
+                      {chunks}
+                      <Icons.underline className="hidden sm:block pointer-events-none
+                      absolute inset-x-0 -bottom-6 text-primary"/>
+                    </span>
+                  ),
+                })}
+              </h2>
+              <Image src="/snake-2.png" alt="" width={761} height={675} sizes="96px" className="w-24 order-0 lg:order-2"/>
+            </div>
+            <p className="px-4 text-center text-sm text-zinc-600">{t('testimonials.disclaimer')}</p>
           </div>
           <div className="mx-auto grid max-w-2xl grid-cols-1 px-4 lg:mx-0
           lg:max-w-none lg:grid-cols-2 gap-y-16">
@@ -215,10 +214,7 @@ export default async function Home() {
                 />
                 <div className=" flex flex-col">
                   <p className="font-semibold">{jonathan}</p>
-                  <div className="flex gap-1.5 items-center text-zinc-600">
-                    <Check aria-hidden="true" className="h-4 w-4 stroke-[3px] text-primary"/>
-                    <p className="text-sm">{t('testimonials.verifiedPurchase')}</p>
-                  </div>
+                  <p className="text-sm text-zinc-600">{t('testimonials.sampleReview')}</p>
                 </div>
               </div>
             </div>
@@ -252,10 +248,7 @@ export default async function Home() {
                 />
                 <div className=" flex flex-col">
                   <p className="font-semibold">{josh}</p>
-                  <div className="flex gap-1.5 items-center text-zinc-600">
-                    <Check aria-hidden="true" className="h-4 w-4 stroke-[3px] text-primary"/>
-                    <p className="text-sm">{t('testimonials.verifiedPurchase')}</p>
-                  </div>
+                  <p className="text-sm text-zinc-600">{t('testimonials.sampleReview')}</p>
                 </div>
               </div>
             </div>

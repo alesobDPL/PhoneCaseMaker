@@ -7,7 +7,7 @@ const OPEN_GRAPH_LOCALES: Record<AppLocale, string> = { es: 'es_ES', en: 'en_US'
 const SOCIAL_IMAGE = { url: '/opengraph-image.png', width: 1200, height: 630 }
 const PUBLIC_PATHNAMES = ['/', '/configure/upload'] as const
 
-export type SeoPage = 'home' | 'upload' | 'design' | 'preview' | 'orders' | 'thankYou' | 'dashboard'
+export type SeoPage = 'home' | 'upload' | 'design' | 'preview' | 'orders' | 'thankYou' | 'dashboard' | 'privacy'
 
 export function getMetadataBase(value: string | undefined = process.env.NEXT_PUBLIC_SERVER_URL): URL | undefined {
   if (!value) return undefined
