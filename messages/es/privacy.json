@@ -5,7 +5,7 @@
     "title": "Qué se guarda",
     "images": "La imagen que subes, su recorte y las opciones de tu funda. Las imágenes se alojan en UploadThing y cualquiera que tenga su enlace puede verlas.",
     "account": "Si inicias sesión, tu identificador y tu correo. El inicio de sesión lo gestiona Kinde.",
-    "orders": "Si completas un pago de prueba, el pedido y el nombre y las direcciones que escribas en Stripe. Esta aplicación no recibe el número de tu tarjeta."
+    "orders": "Si inicias un pago, el pedido, aunque no lo termines. Si lo completas, también el nombre y las direcciones que escribas en Stripe. Esta aplicación no recibe el número de tu tarjeta."
   },
   "payments": {
     "title": "Pagos",

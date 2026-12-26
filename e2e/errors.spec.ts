@@ -55,6 +55,18 @@ for (const { locale, browserLocale, common, configure } of languages) {
   })
 }
 
+// Returns the element that starts at `start` (an opening <div>) up to its matching </div>.
+function divBlock(html: string, start: number) {
+  const tags = /<(\/?)div\b[^>]*>/g
+  tags.lastIndex = start
+  let depth = 0
+  for (let tag = tags.exec(html); tag; tag = tags.exec(html)) {
+    depth += tag[1] ? -1 : 1
+    if (depth === 0) return html.slice(start, tags.lastIndex)
+  }
+  return html.slice(start)
+}
+
 const loadingRoutes = [
   { name: 'design', path: (locale: string, id: string) => `/${locale}/configure/design?id=${id}`, session: false },
   { name: 'preview', path: (locale: string, id: string) => `/${locale}/configure/preview?id=${id}`, session: false },
@@ -72,11 +84,12 @@ for (const { locale, browserLocale, common } of languages) {
 
         const response = await page.request.get(route.path(locale, configurationId))
         const html = await response.text()
-        const loading = html.match(/<[^>]*data-testid="page-loading"[^>]*>/)?.[0]
+        const opening = html.match(/<[^>]*data-testid="page-loading"[^>]*>/)
 
-        expect(loading, 'page-loading in the streamed HTML').toBeDefined()
-        expect(loading).toContain('role="status"')
-        expect(html).toContain(common.loading)
+        expect(opening, 'page-loading in the streamed HTML').not.toBeNull()
+        expect(opening![0]).toContain('role="status"')
+        expect(opening![0]).not.toContain('aria-busy')
+        expect(divBlock(html, opening!.index!)).toContain(`>${common.loading}</p>`)
       })
     }
 

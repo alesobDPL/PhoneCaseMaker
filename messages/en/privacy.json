@@ -5,7 +5,7 @@
     "title": "What is stored",
     "images": "The image you upload, its crop and your case options. Images are hosted on UploadThing, and anyone with their link can view them.",
     "account": "If you sign in, your user ID and email. Sign-in is handled by Kinde.",
-    "orders": "If you complete a test payment, the order and the name and addresses you enter in Stripe. This application does not receive your card number."
+    "orders": "If you start a payment, the order, even if you do not finish it. If you complete it, also the name and addresses you enter in Stripe. This application does not receive your card number."
   },
   "payments": {
     "title": "Payments",

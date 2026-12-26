@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test'
+import type { APIResponse, Page, Route } from '@playwright/test'
 import en from '../messages/en/thank-you.json'
 import es from '../messages/es/thank-you.json'
 import { expect, languages, orderSummaryPath, test } from './fixtures'
@@ -104,6 +104,42 @@ test.describe('es thank-you payment check', () => {
 
     await prisma.order.update({ where: { id: order.id }, data: { isPaid: true } })
     await expect(status).toHaveText(es.payment.confirmed, { timeout: 15_000 })
+  })
+
+  test('keeps checking when the refresh after a paid status still brings the order unpaid', async ({
+    page, prisma, createUser, createOrder, signedInAs,
+  }) => {
+    const user = await createUser()
+    const order = await createOrder(user, 'usd')
+    await signedInAs(user)
+
+    const url = orderSummaryPath('es', order.id)
+    const pathname = new URL(url, 'http://localhost').pathname
+    let unpaid: { response: APIResponse, body: Buffer } | null = null
+    let staleRefreshes = 2
+    await page.route(target => target.pathname === pathname, async route => {
+      const request = route.request()
+      if (request.method() !== 'GET' || request.headers().rsc !== '1') return route.fallback()
+      // The first refresh is let through to keep a copy of the page as it is while unpaid;
+      // once the payment is recorded, that copy is served again in place of the real page.
+      if (!unpaid) {
+        const response = await route.fetch()
+        unpaid = { response, body: await response.body() }
+        return route.fulfill({ response })
+      }
+      if (staleRefreshes === 0) return route.fallback()
+      staleRefreshes -= 1
+      return route.fulfill({ response: unpaid.response, body: unpaid.body })
+    })
+    await page.goto(url)
+    const status = page.getByRole('status')
+    await expect(status).toHaveText(es.payment.pending)
+    await page.evaluate(() => (window as unknown as { next: { router: { refresh(): void } } }).next.router.refresh())
+    await expect.poll(() => unpaid !== null).toBe(true)
+
+    await prisma.order.update({ where: { id: order.id }, data: { isPaid: true } })
+    await expect(status).toHaveText(es.payment.confirmed, { timeout: 20_000 })
+    expect(staleRefreshes).toBe(0)
   })
 
   test('shows the error with its two exits after three failures in a row, then retries', async ({
