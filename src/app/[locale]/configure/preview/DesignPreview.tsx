@@ -143,7 +143,7 @@ const DesignPreview = ({ configuration, currency }: { configuration: PreviewConf
             {t('preview.title', { model: modelLabel ?? model })}
            </h1>
            <div className='mt-3 flex items-center gap-1.5 text-base'>
-            <Check aria-hidden='true' className='h-4 w-4 text-green-500'/>
+            <Check aria-hidden='true' className='h-4 w-4 text-primary'/>
             {t('preview.inStock')}
            </div>
         </div>

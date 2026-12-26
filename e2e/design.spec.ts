@@ -82,6 +82,31 @@ for (const viewport of viewports) {
           await prisma.configuration.delete({ where: { id: configuration.id } })
         }
       })
+
+      test(`${photo.name}: the four resize handles are at least 24 px, centered on their corner and inside the canvas`, async ({ page, prisma, configurationId }) => {
+        void configurationId // issues the owner cookie
+        const configuration = await createConfiguration(prisma, { width: photo.width, height: photo.height })
+        try {
+          const { canvas, frame } = await open(page, configuration.id)
+          const area = await box(canvas)
+          // react-rnd places each handle in a wrapper positioned at the corner; ours must stay centered in it
+          const handles = frame.locator('xpath=..').locator('div.rounded-full')
+          await expect(handles).toHaveCount(4)
+          for (const handle of await handles.all()) {
+            const [mine, wrapper] = await Promise.all([box(handle), box(handle.locator('xpath=..'))])
+            expect(mine.width).toBeGreaterThanOrEqual(24)
+            expect(mine.height).toBeGreaterThanOrEqual(24)
+            expect(Math.abs(mine.x + mine.width / 2 - (wrapper.x + wrapper.width / 2))).toBeLessThanOrEqual(1)
+            expect(Math.abs(mine.y + mine.height / 2 - (wrapper.y + wrapper.height / 2))).toBeLessThanOrEqual(1)
+            expect(mine.x).toBeGreaterThanOrEqual(area.x)
+            expect(mine.y).toBeGreaterThanOrEqual(area.y)
+            expect(mine.x + mine.width).toBeLessThanOrEqual(area.x + area.width)
+            expect(mine.y + mine.height).toBeLessThanOrEqual(area.y + area.height)
+          }
+        } finally {
+          await prisma.configuration.delete({ where: { id: configuration.id } })
+        }
+      })
     }
   })
 }
