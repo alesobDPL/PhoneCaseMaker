@@ -3,7 +3,7 @@
   "description": "Track paid orders and manage their shipping status.",
   "demo": {
     "title": "Demo mode",
-    "description": "Visitors can view sample orders and their own paid orders, and update only their own orders. Sample orders are read-only for everyone."
+    "description": "Visitors see read-only sample orders and their own paid orders. Only the administrator can change the status of real orders."
   },
   "revenue": {
     "label": "Revenue",
@@ -23,7 +23,8 @@
     },
     "sampleReadOnly": "Sample · read-only",
     "customCase": "Custom case",
-    "empty": "No paid orders yet."
+    "empty": "No paid orders yet.",
+    "limited": "Showing the {shown} most recent orders of {total}. The totals above include all of them."
   },
   "statusSelect": {
     "label": "Order status",

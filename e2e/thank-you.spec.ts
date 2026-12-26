@@ -19,7 +19,7 @@ function countActions(page: Page) {
   return counter
 }
 
-for (const { locale, browserLocale } of languages) {
+for (const { locale, browserLocale, common } of languages) {
   const messages = messagesByLocale[locale]
 
   test.describe(`${locale} thank-you signed out`, () => {
@@ -51,18 +51,26 @@ for (const { locale, browserLocale } of languages) {
       expect(screens[0]).toBe(screens[1])
     })
 
-    test('keeps a missing orderId and a foreign order not found', async ({ page, createUser, createOrder, signedInAs }) => {
+    test('keeps a missing orderId and a foreign order showing the not found screen', async ({ page, createUser, createOrder, signedInAs }) => {
       const owner = await createUser()
       const order = await createOrder(owner, 'usd', { isPaid: true })
 
-      expect((await page.goto(`/${locale}/thank-you`))?.status()).toBe(404)
-      expect((await page.goto(`/${locale}/thank-you?orderId=`))?.status()).toBe(404)
+      // The loading state starts the response before the page decides, so the status is 200.
+      async function expectNotFound(path: string) {
+        expect((await page.goto(path))?.status()).toBe(200)
+        await expect(page.getByRole('heading', { level: 1, name: common.notFound.title })).toBeVisible()
+        await expect(page.getByTestId('thank-you-signed-out')).toHaveCount(0)
+        await expect(page.getByTestId('page-loading')).toHaveCount(0)
+      }
+
+      await expectNotFound(`/${locale}/thank-you`)
+      await expectNotFound(`/${locale}/thank-you?orderId=`)
 
       await signedInAs(await createUser())
-      expect((await page.goto(`/${locale}/thank-you`))?.status()).toBe(404)
-      expect((await page.goto(orderSummaryPath(locale, order.id)))?.status()).toBe(404)
-      expect((await page.goto(orderSummaryPath(locale, 'invented-order-id')))?.status()).toBe(404)
-      await expect(page.getByTestId('thank-you-signed-out')).toHaveCount(0)
+      await expectNotFound(`/${locale}/thank-you`)
+      await expectNotFound(orderSummaryPath(locale, order.id))
+      await expect(page.getByText(order.id)).toHaveCount(0)
+      await expectNotFound(orderSummaryPath(locale, 'invented-order-id'))
     })
   })
 }

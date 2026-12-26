@@ -86,6 +86,11 @@ export default async function DashboardPage() {
 
       <section aria-labelledby='orders-heading'>
         <h2 id='orders-heading' className='mb-4 text-xl font-semibold'>{t('orders.title')}</h2>
+        {data.totalOrders > data.orders.length && (
+          <p data-testid='orders-limited' className='-mt-2 mb-4 text-sm text-zinc-600'>
+            {t('orders.limited', { shown: format.number(data.orders.length), total: format.number(data.totalOrders) })}
+          </p>
+        )}
         <div className='overflow-x-auto rounded-lg border border-zinc-200 bg-white'>
           <table className='w-full text-left text-sm'>
             <thead className='border-b border-zinc-200 bg-zinc-50 text-zinc-600'>
