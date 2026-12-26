@@ -49,7 +49,7 @@ export default function StatusSelect({ orderId, status, labels }: StatusSelectPr
           value={selectedStatus}
           onChange={event => setSelectedStatus(event.target.value as OrderStatus)}
           disabled={isUpdating}
-          className='h-9 rounded-md border border-zinc-300 bg-white px-2 text-sm focus-visible:outline-green-600 disabled:opacity-50'
+          className='h-9 rounded-md border border-zinc-300 bg-white px-2 text-sm focus-visible:outline-ring disabled:opacity-50'
         >
           {Object.entries(labels.options).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
