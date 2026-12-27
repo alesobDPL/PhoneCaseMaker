@@ -7,6 +7,7 @@ import esCommon from '../../messages/es/common.json'
 const navigation = vi.hoisted(() => ({ pathname: '/es' as string | null }))
 
 vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }))
+vi.mock('next/font/google', () => ({ Recursive: () => ({ className: 'font-recursive' }) }))
 
 import GlobalError from '@/app/global-error'
 
@@ -39,6 +40,16 @@ describe('global-error', () => {
     expect(html).toContain(enCommon.error.description)
     expect(html).toContain(enCommon.error.retry)
     expect(html).not.toContain(esCommon.error.title)
+  })
+
+  it.each([
+    ['/es', esCommon],
+    ['/en', enCommon],
+  ])('names the document and applies the site font for %s', (pathname, common) => {
+    const html = render(pathname)
+
+    expect(html).toContain(`<title>${common.error.title}</title>`)
+    expect(html).toContain('<body class="font-recursive"')
   })
 
   it.each([null, '', '/', '/fr/orders', '/english'])('falls back to Spanish for %j', (pathname) => {

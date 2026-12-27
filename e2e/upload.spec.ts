@@ -45,6 +45,13 @@ for (const { locale, browserLocale, configure } of languages) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(configure.upload.heading)
     })
 
+    test('the dropzone is named after its visible text and describes the accepted formats', async ({ page }) => {
+      const zone = page.getByRole('button', { name: configure.upload.dropzoneAria })
+
+      await expect(zone).toHaveAccessibleName(new RegExp(configure.upload.clickToUpload))
+      await expect(zone).toHaveAccessibleDescription(configure.upload.supportedFormats)
+    })
+
     test('the dropzone is a keyboard-reachable button that opens the file picker', async ({ page }) => {
       const zone = page.getByRole('button', { name: configure.upload.dropzoneAria })
       await expect(zone).toBeVisible()
