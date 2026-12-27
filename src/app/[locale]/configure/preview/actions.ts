@@ -60,6 +60,12 @@ export async function createCheckoutSession(
   const snapshot = snapshotFromConfiguration(configuration)
   if (!snapshot) return { error: 'incomplete' }
 
+  // Renueva primero la fecha de actividad: el borrado diario no toca un diseño que se está pagando (ADR-007).
+  const { count: renewed } = await db.configuration.updateMany({
+    where: { id: configId, ...ownerWhere(owner) }, data: { updatedAt: new Date() },
+  })
+  if (renewed === 0) return { error: 'not_found' }
+
   const preferredCurrency = await getCurrencyPreference()
   if (!Object.hasOwn(PRICE_LIST, preferredCurrency)) return { error: 'invalid_currency' }
 
@@ -96,7 +102,12 @@ export async function createCheckoutSession(
       orderBy: { createdAt: 'desc' },
       select: { id: true, stripeSessionId: true },
     })
-    return existing ?? tx.order.create({
+    if (existing) {
+      // Renovar el pedido hace que un borrado en curso lo salte; si el borrado ganó, se crea otro.
+      const { count } = await tx.order.updateMany({ where: { id: existing.id }, data: { updated: new Date() } })
+      if (count === 1) return existing
+    }
+    return tx.order.create({
       data: { amountCents: amount, currency, userId, configurationId: configuration.id, ...snapshot },
       select: { id: true, stripeSessionId: true },
     })
