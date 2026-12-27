@@ -50,6 +50,7 @@ The browser redirect and webhook can arrive in either order. The thank-you page 
 - **Webhook responses:** missing or invalid signature → `400`; missing metadata, unknown order, unpaid session, payment mismatch, duplicate delivery, or another event type → `200` without changes; unexpected processing errors → `500`, allowing Stripe to retry.
 - **Server authorization:** dashboard reads and status writes check permissions on the server. The thank-you page asks a signed-out visitor to sign in without revealing whether the order exists, and shows the not-found screen for a missing order or another user's order. The payment-status action checks ownership and returns 404 for anonymous users, missing orders, or another user's order.
 - **Demo dashboard.** Only the exact value `DEMO_MODE=true` enables demo access for signed-in visitors. Visitors have read-only access to paid sample orders and their own paid orders. The administrator sees all paid orders and can change the status of paid, non-sample orders. The dashboard shows revenue per currency over 7 and 30 days and order counts by status.
+- **Data retention, dry run by default:** a daily Vercel Cron job (`/api/cron/retention`, protected by `CRON_SECRET`) removes unpaid orders and designs without any order after 30 days without activity, the files nothing references any more, and, after a review period, uploads the database does not know about. Paid orders, sample data and accounts are never deleted. Before deleting an order it asks Stripe and keeps it on any doubt. It only deletes in production with `RETENTION_MODE=delete` (loose uploads also need `RETENTION_ORPHANS=delete`); anything else is a simulation that records what it would delete.
 
 ## Stack
 
@@ -71,6 +72,8 @@ npm run dev
 Open <http://localhost:3000>. On Windows PowerShell, use `npm.cmd` / `npx.cmd` and `Copy-Item .env.example .env`.
 
 `.env.example` contains fictitious values. For real authentication, uploads and test checkout, fill `.env` with your Kinde application settings and callback URLs, UploadThing token, Stripe **test** secret key and webhook signing secret. Keep `NEXT_PUBLIC_SERVER_URL` and the Kinde site/redirect URLs aligned with your local origin. Set `ADMIN_USER_ID` to the administrator’s Kinde user ID (`sub`). When this ID is unset, `ADMIN_EMAIL` grants access only if the ID token contains a verified, matching email address (case-insensitive). Set `DEMO_MODE=true` to enable the demo banner and read-only visitor access to the dashboard. Stripe test mode depends on using test credentials.
+
+The retention job reads `CRON_SECRET`, `RETENTION_MODE` and `RETENTION_ORPHANS`. Locally it always runs as a simulation; to trigger it, request `/api/cron/retention` with the header `Authorization: Bearer <CRON_SECRET>`.
 
 Forward Stripe test events to `http://localhost:3000/api/webhooks` (for example with `stripe listen --forward-to localhost:3000/api/webhooks`) and set the resulting signing secret in `.env`. The relevant event is `checkout.session.completed`. Never commit credentials.
 
