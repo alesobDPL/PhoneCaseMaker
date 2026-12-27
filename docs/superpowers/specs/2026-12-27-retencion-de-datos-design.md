@@ -194,6 +194,20 @@ Tabla nueva `RetentionRun`, una fila por ejecución. Es necesaria porque Vercel 
 - `errorCodes` guarda también el aviso `no_references`; no hay columna nueva. Se añaden dos códigos: `no_references` y `budget_exhausted`.
 - **Conteos parciales.** Si una fase lanza a medias, la fila guarda lo que ya había contado, junto con `unexpected`. `filesDeleted` cuenta lo que UploadThing confirmó, aunque después falle el borrado de sus filas. Si se corta la función entera, `finishedAt` queda nulo y los conteos, en 0.
 
+### 8.1. Vigilancia: `/api/health` (**Propuesto**, 2026-12-27, encargo E52)
+
+`GET` público y de solo lectura para un monitor externo. Consulta `RetentionRun`, lo que prueba a la vez la base, y responde solo dos datos:
+
+- `database`: `ok` con 200, o `error` con 503. Si falla, `retention` es `unknown`.
+- `retention`, siempre con 200 porque la aplicación funciona:
+  - `ok`: hay una ejecución correcta en las últimas 50 h. Correcta es terminada y sin códigos, o solo con `no_references`; vale también en simulación.
+  - `failing`: no la hay y alguna ejecución empezó hace más de 50 h.
+  - `pending`: el resto; por ejemplo, antes de la primera ejecución.
+
+Las 50 h toleran un día omitido o fallido, porque Vercel no garantiza cada ejecución. `pending` no caduca si la tarea nunca llega a ejecutarse: tras el primer día hay que comprobar a mano que pasa a `ok`.
+
+Para no mantener despierta la base, la respuesta 200 se guarda 30 minutos en la CDN y una URL con parámetros responde 400 sin consultarla. Es una protección parcial: la CDN no guarda peticiones con `Authorization` y su caché es por región. Las respuestas y los registros no llevan fechas, conteos, códigos ni mensajes de error.
+
 ## 9. Paso a producción
 
 Cada paso necesita un sí específico del propietario.
