@@ -14,4 +14,9 @@ export type RetentionErrorCode =
   | 'unparsed_url'
   | 'reference_mismatch'
   | 'listing_incomplete'
+  | 'no_references'
+  | 'budget_exhausted'
   | 'unexpected'
+
+// Avisos: se guardan en `errorCodes`, pero no son un fallo.
+export const NOTICE_CODES: readonly string[] = ['no_references'] satisfies RetentionErrorCode[]

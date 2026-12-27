@@ -423,8 +423,103 @@ describe('retention of orders and configurations', () => {
 
     const result = await purgeRows({ deadline: Date.now() - 1 })
 
-    expect(result.orders).toEqual({ eligible: 0, deleted: 0, blocked: 0, clearedOrderIds: [] })
-    expect(result.configurations).toEqual({ eligible: 0, deleted: 0 })
+    expect(result.orders).toEqual(
+      { eligible: 0, deleted: 0, blocked: 0, clearedOrderIds: [], errorCode: 'budget_exhausted' })
+    expect(result.configurations).toEqual({ eligible: 0, deleted: 0, errorCode: 'budget_exhausted' })
     expect(await snapshotRows()).toEqual(before)
+  })
+
+  // Adelanta el reloj más allá del plazo de `context()`.
+  const expireDeadline = () => vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 120_000)
+
+  // Cliente que ejecuta `hook` antes y después de cada `deleteMany` del modelo, con el número de llamada.
+  function deletingDb(
+    model: 'Order' | 'Configuration',
+    { before, after }: { before?: (call: number) => void; after?: (call: number) => void },
+  ) {
+    let calls = 0
+    return db.$extends({
+      query: {
+        $allModels: {
+          async deleteMany({ model: queried, args, query }) {
+            if (queried !== model) return query(args)
+            const call = ++calls
+            before?.(call)
+            const result = await query(args)
+            after?.(call)
+            return result
+          },
+        },
+      },
+    }) as unknown as PrismaClient
+  }
+
+  const failSecond = (call: number) => {
+    if (call === 2) throw new Error('database unavailable')
+  }
+
+  const twoOrders = async () => [await oldOrder(40), await oldOrder(31)]
+  const twoDesigns = async () => {
+    await oldConfiguration(40)
+    await oldConfiguration(31)
+  }
+
+  it('reports the deadline expiring after the first order', async () => {
+    const [first] = await twoOrders()
+
+    const result = await purgeOrders({
+      ...context(), db: deletingDb('Order', { after: expireDeadline }), sessions: fakeStripe().sessions,
+    })
+
+    expect(result).toEqual(
+      { eligible: 1, deleted: 1, blocked: 0, clearedOrderIds: [first.id], errorCode: 'budget_exhausted' })
+    expect(await db.order.count()).toBe(1)
+  })
+
+  it('reports the deadline expiring after the first design', async () => {
+    await twoDesigns()
+
+    const result = await purgeConfigurations({
+      ...context(), db: deletingDb('Configuration', { after: expireDeadline }), clearedOrderIds: [],
+    })
+
+    expect(result).toEqual({ eligible: 1, deleted: 1, errorCode: 'budget_exhausted' })
+    expect(await db.configuration.count()).toBe(1)
+  })
+
+  it('reports nothing when the run maximum is reached as the deadline expires', async () => {
+    const ids = await manyOrders(102)
+    const after = (call: number) => {
+      if (call === 100) expireDeadline()
+    }
+
+    const result = await purgeOrders({
+      ...context(), db: deletingDb('Order', { after }), sessions: fakeStripe().sessions,
+    })
+
+    expect(result).toEqual({ eligible: 100, deleted: 100, blocked: 0, clearedOrderIds: ids.slice(0, 100) })
+  })
+
+  it('keeps the counts and cleared ids when the second order throws', async () => {
+    const [first] = await twoOrders()
+
+    const result = await purgeOrders({
+      ...context(), db: deletingDb('Order', { before: failSecond }), sessions: fakeStripe().sessions,
+    })
+
+    expect(result).toEqual(
+      { eligible: 2, deleted: 1, blocked: 0, clearedOrderIds: [first.id], errorCode: 'unexpected' })
+    expect(await db.order.count()).toBe(1)
+  })
+
+  it('keeps the counts when the second design throws', async () => {
+    await twoDesigns()
+
+    const result = await purgeConfigurations({
+      ...context(), db: deletingDb('Configuration', { before: failSecond }), clearedOrderIds: [],
+    })
+
+    expect(result).toEqual({ eligible: 2, deleted: 1, errorCode: 'unexpected' })
+    expect(await db.configuration.count()).toBe(1)
   })
 })

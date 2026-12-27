@@ -72,8 +72,9 @@ for (const { locale, browserLocale, common, configure } of languages) {
       await expect(close).toBeVisible()
       await expect(close).toHaveCSS('opacity', '1')
       const box = await close.boundingBox()
-      expect(box!.width).toBeGreaterThanOrEqual(MIN_TARGET)
-      expect(box!.height).toBeGreaterThanOrEqual(MIN_TARGET)
+      // Margen por redondeo del navegador: una vez midió 23,99994 px.
+      expect(box!.width).toBeGreaterThanOrEqual(MIN_TARGET - 0.01)
+      expect(box!.height).toBeGreaterThanOrEqual(MIN_TARGET - 0.01)
 
       await close.focus()
       await expect(close).not.toHaveCSS('box-shadow', 'none')

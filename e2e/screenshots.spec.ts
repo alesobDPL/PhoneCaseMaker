@@ -64,6 +64,7 @@ for (const { locale, browserLocale, common, configure } of languages) {
         await page.goto(`/${locale}/configure/design?id=${configurationId}`)
         await expect(page.getByRole('heading', { name: configure.design.title })).toBeVisible()
         await waitForImage(page, configure.design.uploadedImageAlt)
+        await waitForImage(page, configure.design.phoneTemplateAlt)
         await capture(page, 'configure', 'design', 'design')
       })
 
