@@ -6,6 +6,8 @@ Estado del spec: **Aprobado** (2026-12-27), incluidas las protecciones de § 6.1
 
 **Aprobado** por el propietario (2026-12-27): que el lote 5 incluya la retención, es decir, borrar los pedidos sin pagar, las configuraciones anónimas y sus archivos tras 30 días. El propietario respondió además las preguntas de § 2 ese mismo día. Aprobó también el mecanismo de ADR-007 con esas respuestas.
 
+**Cambio tras la revisión final, Aprobado** por el propietario (2026-12-27, encargo E51): una base sin imágenes referenciadas sigue sin borrar archivos sueltos, pero responde 200 con un aviso; se marca el tiempo agotado; y se conservan los conteos parciales. El mismo día aprobó también que el tiempo agotado responda 500 (§ 7) y qué simulaciones cuentan (§ 9, paso 3). Está en § 6, § 6.1, § 7, § 8, § 9 y § 14.
+
 ## 1. Intención
 
 La demo guarda sin límite imágenes, diseños y pedidos que nadie terminó. Se quiere borrar lo abandonado sin tocar nunca lo pagado, y que ningún archivo se quede en UploadThing cuando ya nada lo usa.
@@ -124,6 +126,8 @@ En cada ejecución:
 | `deletedCount` menor que lo pedido con `success: true` | Se da por borrado y se registra la diferencia |
 | El archivo vuelve a tener referencias | `deleteAfter = null`; no se borra |
 | Stripe no responde | Se omiten los pedidos; el resto sigue |
+| Una fase lanza a medias | Se anota `unexpected`, se guardan los conteos de lo ya hecho y siguen las demás fases |
+| Se agotan los 45 s | No se empieza otro elemento y se anota `budget_exhausted`; la siguiente ejecución continúa |
 | La función se corta | Cada paso es atómico; la siguiente ejecución continúa |
 
 Vercel no reintenta y puede repetir u omitir una ejecución. No hace falta un bloqueo: todos los pasos son condicionales y repetirlos no cambia el resultado.
@@ -152,23 +156,30 @@ Los nombres de archivo los pone el usuario y pueden ser personales: solo están 
 
 | Situación | Qué pasa |
 | --- | --- |
-| Base vacía o recién creada | No hay ninguna referencia: la fase se cancela (`reference_mismatch`) |
-| Base de otro entorno, o claves de otra aplicación | Se cancela si menos de la mitad de los archivos que la base referencia aparecen en el listado |
+| La base no referencia ningún archivo subido (vacía, recién creada o solo con muestras) | La fase se cancela con el aviso `no_references`: ni cola ni cambios en el inventario. No es un fallo |
+| Base de otro entorno, o claves de otra aplicación | Se cancela (`reference_mismatch`) si menos de la mitad de los archivos que la base referencia aparecen en el listado |
 | Base restaurada o cambiada por otra | Los archivos nuevos para ella tienen que esperar 7 días en la lista |
 | Fallan las consultas o el listado, o este no termina en 20 páginas de 1 000 | Se cancela la fase; no se guarda un inventario parcial |
 | `uploadedAt` no da una fecha entre 2020 y hoy | El archivo no es candidato |
 
 La documentación no dice si `uploadedAt` va en segundos o milisegundos: se aceptan ambas (menor que 10¹² son segundos). El orden del listado tampoco está documentado. Un archivo que se salte entre dos páginas solo retrasa su turno.
 
-**Coste conocido:** si producción se quedara sin ningún diseño ni pedido con archivos, la fase no limpiaría nada hasta que hubiera uno.
+**Coste conocido:** si producción se quedara sin ningún diseño ni pedido con archivos, la fase no limpiaría nada hasta que hubiera uno, y tampoco llenaría la lista revisable. Como responde 200, una base vacía por error solo se nota en el aviso `no_references` de `RetentionRun`.
 
 ## 7. Programación y protección
 
 - `vercel.json` nuevo: `{ "crons": [{ "path": "/api/cron/retention", "schedule": "0 6 * * *" }] }`. En el plan Hobby se ejecuta una vez al día, en algún momento de esa hora (UTC), y solo en producción.
 - Ruta `src/app/api/cron/retention/route.ts`: `GET`, `dynamic = 'force-dynamic'`, `maxDuration = 60`. El middleware de idiomas ya excluye `/api`.
 - **Secreto:** `CRON_SECRET`, que Vercel envía como `Authorization: Bearer …`. Sin variable configurada, o si no coincide, responde 401 sin cuerpo útil y sin tocar la base. Se compara el hash SHA-256 de ambos valores con `timingSafeEqual`. El propietario lo genera y lo guarda en Vercel; `.env.example` lleva un valor ficticio.
-- **Respuesta:** 200 con el modo y los conteos; 500 si falló alguna fase.
-- **Límites por ejecución** (constantes en `src/config/retention.ts`): 100 pedidos borrados, 100 configuraciones y 200 archivos en llamadas de hasta 100, y 50 archivos sueltos pasados a la cola. Presupuesto interno de 45 s: al agotarse no se empieza otro elemento. Los pedidos se recorren por páginas, de modo que los protegidos no impidan llegar a los siguientes.
+- **Respuesta:** siempre el modo, los conteos y `errorCodes`. El estado depende de los códigos:
+
+  | `errorCodes` | Estado |
+  | --- | --- |
+  | Vacío, o solo `no_references` | 200 |
+  | Cualquier otro código, aunque también esté `no_references` | 500 |
+
+  `budget_exhausted` responde 500: no borra de más, pero la ejecución no lo revisó todo. Vercel no reintenta, así que no provoca otra ejecución.
+- **Límites por ejecución** (constantes en `src/config/retention.ts`): 100 pedidos borrados, 100 configuraciones y 200 archivos en llamadas de hasta 100, y 50 archivos sueltos pasados a la cola. Presupuesto interno de 45 s: al agotarse no se empieza otro elemento y se anota `budget_exhausted`. Alcanzar un máximo por ejecución no es agotar el tiempo y no se anota. Los pedidos se recorren por páginas, de modo que los protegidos no impidan llegar a los siguientes.
 
 ## 8. Simulación y registros
 
@@ -180,13 +191,16 @@ La documentación no dice si `uploadedAt` va en segundos o milisegundos: se acep
 
 Tabla nueva `RetentionRun`, una fila por ejecución. Es necesaria porque Vercel Hobby conserva los registros solo 1 hora. Guarda el modo, el inicio, el fin, los conteos (candidatos, borrados, protegidos, fallidos) y los códigos de error, entre ellos los de § 6.1. **Sin** correos, ids de usuario, URL, claves de archivo, hashes ni direcciones. El registro de consola lleva los mismos conteos; la única excepción es el `orderId` de un cobro sin conciliar (§ 5), igual que ya hace el webhook.
 
+- `errorCodes` guarda también el aviso `no_references`; no hay columna nueva. Se añaden dos códigos: `no_references` y `budget_exhausted`.
+- **Conteos parciales.** Si una fase lanza a medias, la fila guarda lo que ya había contado, junto con `unexpected`. `filesDeleted` cuenta lo que UploadThing confirmó, aunque después falle el borrado de sus filas. Si se corta la función entera, `finishedAt` queda nulo y los conteos, en 0.
+
 ## 9. Paso a producción
 
 Cada paso necesita un sí específico del propietario.
 
 1. Migración en producción, antes del código.
 2. `CRON_SECRET` en Vercel y despliegue en simulación. `/privacy` no cambia todavía: sigue siendo cierto que no hay borrado automático.
-3. Siete ejecuciones simuladas sin error. Claude presenta los conteos y explica cualquier número inesperado y cualquier `ordersBlocked`. El propietario revisa `OrphanFile` y marca lo que quiera conservar.
+3. Siete ejecuciones simuladas sin error. Cuentan las que tienen `finishedAt` y ningún código, o solo `no_references`; una con `budget_exhausted` no cuenta. Con `no_references` no hay lista que revisar, así que `RETENTION_ORPHANS` sigue en simulación. Claude presenta los conteos y explica cualquier número inesperado y cualquier `ordersBlocked`. El propietario revisa `OrphanFile` y marca lo que quiera conservar.
 4. Una copia manual (snapshot) en Neon. El plan gratuito incluye una, y su historial de restauración es de solo 6 horas. **Los archivos no se pueden recuperar.** La copia contiene los datos borrados: se elimina a los 7 días.
 5. En un mismo despliegue: `RETENTION_MODE=delete`, `RETENTION_ORPHANS=delete` si el propietario aprobó la lista, y el texto nuevo de `/privacy`. En Vercel, cambiar una variable exige volver a desplegar.
 6. Revisar las dos primeras ejecuciones reales: filas el primer día, archivos el segundo.
@@ -245,8 +259,10 @@ Sin el relleno, todas las filas parecerían recién modificadas y la simulación
 - Archivo compartido entre un pedido borrado y otro pagado: no se borra.
 - `deleteFiles` falla y al día siguiente funciona; ejecución repetida; corte tras el borrado en UploadThing.
 - **La simulación deja idénticas todas las tablas salvo `RetentionRun` y `OrphanFile` y no llama a `deleteFiles`.** Sus conteos coinciden con los de una ejecución real sobre los mismos datos.
-- Archivos sueltos: no son candidatos los referenciados, los registrados, los `nonprod__`, los de menos de 30 días, los que no están en `Uploaded` ni los de fecha imposible. No pasan a la cola con menos de 7 días en la lista, con `keep`, o sin el segundo interruptor. Se cancela con la base vacía, con menos de la mitad de referencias encontradas, con una URL que no se sabe interpretar o con un listado incompleto.
-- Límites y presupuesto de tiempo; más de 100 protegidos no bloquean a los siguientes.
+- Archivos sueltos: no son candidatos los referenciados, los registrados, los `nonprod__`, los de menos de 30 días, los que no están en `Uploaded` ni los de fecha imposible. No pasan a la cola con menos de 7 días en la lista, con `keep`, o sin el segundo interruptor. Se cancela con la base sin referencias, con menos de la mitad de referencias encontradas, con una URL que no se sabe interpretar o con un listado incompleto.
+- Límites y presupuesto de tiempo; más de 100 protegidos no bloquean a los siguientes. El tiempo agotado deja `budget_exhausted` en la fase que deja algo sin revisar; alcanzar un máximo no.
+- Una fase que lanza a medias conserva sus conteos y anota `unexpected`.
+- Sin ninguna referencia: `no_references`, sin cambios en el inventario ni en la cola, y 200. Con otro código además, 500.
 - Ruta: 401 sin secreto configurado, sin cabecera o con otro valor, y sin consultas a la base.
 - `RetentionRun` y los registros no contienen nombres de archivo, correos, URL, claves ni hashes.
 - Subidas: rechazo marcado, recorte sustituido marcado, dos recortes simultáneos dejan una sola clave viva y cuota de recortes. Cambia el caso de `tests/integration/upload-quota.test.ts` que hoy fija que el recorte no consulta la cuota.
