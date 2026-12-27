@@ -15,9 +15,17 @@ updates:
       - dependency-name: '*'
         update-types:
           - version-update:semver-major
-      # Pinned on purpose.
+      # Pinned on purpose. Check their security alerts by hand.
       - dependency-name: '@kinde-oss/kinde-auth-nextjs'
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
       - dependency-name: jose
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
 
   - package-ecosystem: github-actions
     directory: /
