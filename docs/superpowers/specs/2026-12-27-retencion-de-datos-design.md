@@ -2,7 +2,7 @@
 
 [Volver al inicio](../../00-inicio.md) · [ADR-007](../../decisiones/ADR-007-retencion-y-borrado-de-archivos.md) · [ADR-004](../../decisiones/ADR-004-pedido-inmutable-en-monto-y-moneda.md) · [ADR-005](../../decisiones/ADR-005-configuracion-con-dueno-y-copia-en-pedido.md)
 
-Estado del spec: **Aprobado** (2026-12-27), salvo las protecciones de § 6.1, redactadas después y **Propuestas** hasta confirmar el plan. No autoriza implementar ni borrar nada.
+Estado del spec: **Aprobado** (2026-12-27), incluidas las protecciones de § 6.1, confirmadas al aprobar el plan. No autoriza implementar ni borrar nada.
 
 **Aprobado** por el propietario (2026-12-27): que el lote 5 incluya la retención, es decir, borrar los pedidos sin pagar, las configuraciones anónimas y sus archivos tras 30 días. El propietario respondió además las preguntas de § 2 ese mismo día. Aprobó también el mecanismo de ADR-007 con esas respuestas.
 

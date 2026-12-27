@@ -2,7 +2,7 @@
 
 [Planes](README.md) · [Diseño](../specs/2026-12-27-retencion-de-datos-design.md) · [ADR-007](../../decisiones/ADR-007-retencion-y-borrado-de-archivos.md) · [Inicio](../../00-inicio.md)
 
-Fecha: 2026-12-27 · Estado: **Propuesto**. No autoriza implementar hasta que el propietario lo apruebe.
+Fecha: 2026-12-27 · Estado: **Aprobado** por el propietario (2026-12-27). Push, despliegue, migración en producción y borrado real exigen cada uno su propio sí.
 
 Ejecución: un encargo por tarea, cada uno en su worktree y rama, sobre `feat/mejoras-l3-l4`. Ejecutor: Sonnet (excepción temporal D9; no hay Codex). El coordinador audita e integra cada lote completo antes de lanzar el siguiente.
 

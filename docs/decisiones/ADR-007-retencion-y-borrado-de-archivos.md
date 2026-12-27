@@ -2,7 +2,7 @@
 
 [Decisiones](README.md) · [Inicio](../00-inicio.md)
 
-**Estado:** **Aprobado** (2026-12-27). El propietario aprobó ese día el mecanismo y pidió borrar también los archivos sueltos; las protecciones concretas de esa parte (spec § 6.1) se redactaron después y se confirman con el plan. Detalle en el [spec](../superpowers/specs/2026-12-27-retencion-de-datos-design.md). Complementa [ADR-004](ADR-004-pedido-inmutable-en-monto-y-moneda.md), que dejó fuera limpiar los pedidos sin pagar, y [ADR-005](ADR-005-configuracion-con-dueno-y-copia-en-pedido.md), sin cambiar ninguno.
+**Estado:** **Aprobado** (2026-12-27). El propietario aprobó ese día el mecanismo y pidió borrar también los archivos sueltos; las protecciones concretas de esa parte (spec § 6.1) se redactaron después y quedaron aprobadas con el plan. Detalle en el [spec](../superpowers/specs/2026-12-27-retencion-de-datos-design.md). Complementa [ADR-004](ADR-004-pedido-inmutable-en-monto-y-moneda.md), que dejó fuera limpiar los pedidos sin pagar, y [ADR-005](ADR-005-configuracion-con-dueno-y-copia-en-pedido.md), sin cambiar ninguno.
 
 ## Contexto
 
