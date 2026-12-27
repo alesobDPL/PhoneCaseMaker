@@ -6,7 +6,8 @@ import { calculatePrice } from '@/lib/pricing'
 
 export async function resetDb(): Promise<void> {
   await db.$executeRaw`
-    TRUNCATE TABLE "Order", "Configuration", "User", "ShippingAddress", "BillingAddress"
+    TRUNCATE TABLE "Order", "Configuration", "User", "ShippingAddress", "BillingAddress",
+      "UploadedFile", "OrphanFile", "RetentionRun"
     RESTART IDENTITY CASCADE
   `
 }
