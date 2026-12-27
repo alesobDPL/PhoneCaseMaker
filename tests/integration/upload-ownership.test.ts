@@ -12,6 +12,7 @@ const cookieStore = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('next/headers', () => ({ cookies: async () => cookieStore }))
 
 const url = 'https://example.com/new.png'
+const uploaded = { key: 'new-key', url }
 const token = newOwnerToken()
 const ownerTokenHash = hashOwnerToken(token)
 const png = Buffer.from(
@@ -34,7 +35,10 @@ describe('upload ownership', () => {
     cookieStore.get.mockReturnValue({ value: token })
     vi.stubGlobal('fetch', vi.fn(async () => new Response(png)))
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
 
   it('allows only PNG, JPEG and WebP up to 4 MB each', () => {
     const limit = { maxFileSize: '4MB', maxFileCount: 1 }
@@ -53,7 +57,7 @@ describe('upload ownership', () => {
     if (kind === 'oversized') data.writeUInt32BE(10001, 16)
     vi.stubGlobal('fetch', vi.fn(async () => new Response(data)))
     const metadata = await prepareUpload({})
-    await expect(completeUpload(metadata, url)).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    await expect(completeUpload(metadata, uploaded)).rejects.toMatchObject({ code: 'BAD_REQUEST' })
     expect(await db.configuration.count()).toBe(0)
   })
 
@@ -63,13 +67,15 @@ describe('upload ownership', () => {
       return new Response(png, { status: 500 })
     }))
     const metadata = await prepareUpload({})
-    await expect(completeUpload(metadata, url)).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    await expect(completeUpload(metadata, uploaded)).rejects.toMatchObject({ code: 'BAD_REQUEST' })
     expect(await db.configuration.count()).toBe(0)
   })
 
   it.each([true, false])('creates the configuration from callback metadata (signed in=%s)', async signedIn => {
     const user = signedIn ? await createUser() : null
     mockKindeUser(user)
+    // Outside production the middleware also renames the files (see upload-files.test.ts).
+    vi.stubEnv('VERCEL_ENV', 'production')
     const metadata = await runMiddleware({})
     expect(metadata).toEqual({ configId: null, userId: user?.id ?? null, ownerTokenHash })
     mockKindeUser(null)
@@ -92,7 +98,7 @@ describe('upload ownership', () => {
     const { id } = await createConfiguration({ guestTokenHash: ownerTokenHash })
     const metadata = await prepareUpload({ configId: id })
     cookieStore.get.mockReturnValue(undefined)
-    expect(await completeUpload(metadata, url)).toEqual({ configId: id })
+    expect(await completeUpload(metadata, uploaded)).toEqual({ configId: id })
     expect((await db.configuration.findUniqueOrThrow({ where: { id } })).croppedImageUrl).toBe(url)
   })
 
@@ -109,7 +115,7 @@ describe('upload ownership', () => {
       await db.configuration.update({ where: { id: configuration.id }, data: { userId: other.id } })
     }
     await expect(runMiddleware(input)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    await expect(completeUpload(metadata, url)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(completeUpload(metadata, uploaded)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect((await db.configuration.findUniqueOrThrow({ where: { id: configuration.id } })).croppedImageUrl)
       .toBe(configuration.croppedImageUrl)
   })
