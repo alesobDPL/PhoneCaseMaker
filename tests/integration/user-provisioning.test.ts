@@ -17,7 +17,7 @@ vi.mock('next/headers', () => ({ cookies: async () => cookieStore }))
 
 const token = newOwnerToken()
 const ownerTokenHash = hashOwnerToken(token)
-const url = 'https://example.com/new.png'
+const uploaded = { key: 'new-key', url: 'https://example.com/new.png' }
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGP4DwABAQEAsTj2FAAAAABJRU5ErkJggg==',
   'base64',
@@ -72,7 +72,7 @@ describe('user provisioning for a valid session without a User row', () => {
     mockKindeUser(user as { id: string; email: string })
     const metadata = await Promise.all(Array.from({ length: 5 }, () => prepareUpload({})))
     expect(metadata.every(item => item.userId === user.id)).toBe(true)
-    const { configId } = await completeUpload(metadata[0], url)
+    const { configId } = await completeUpload(metadata[0], uploaded)
     expect(await db.user.count()).toBe(1)
     expect(await db.configuration.findUniqueOrThrow({ where: { id: configId } }))
       .toMatchObject({ userId: user.id, guestTokenHash: ownerTokenHash })
@@ -82,7 +82,7 @@ describe('user provisioning for a valid session without a User row', () => {
     mockKindeUser(newKindeUser(null) as { id: string; email: string })
     const metadata = await prepareUpload({})
     expect(metadata).toEqual({ configId: null, userId: null, ownerTokenHash })
-    const { configId } = await completeUpload(metadata, url)
+    const { configId } = await completeUpload(metadata, uploaded)
     expect(await db.configuration.findUniqueOrThrow({ where: { id: configId } }))
       .toMatchObject({ userId: null, guestTokenHash: ownerTokenHash })
     expect(await db.user.count()).toBe(0)

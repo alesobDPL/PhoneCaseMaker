@@ -1,9 +1,13 @@
+import type { Prisma } from '@prisma/client'
 import { UploadThingError } from 'uploadthing/server'
+import { FILE_GRACE_MS } from '@/config/retention'
 import { db } from '@/db'
 import { ensureSessionUser } from '@/lib/auth/ensure-user'
 import { readImageDimensions } from '@/lib/image-dimensions'
+import { parseFileUrl } from '@/lib/retention/file-keys'
+import { markFilesForDeletion } from '@/lib/retention/file-queue'
 import { editableWhere, getConfigurationOwner } from './owner'
-import { checkUploadQuota } from './upload-quota'
+import { checkFileQuota, checkUploadQuota } from './upload-quota'
 
 type UploadMetadata = {
   configId: string | null
@@ -26,10 +30,47 @@ export async function prepareUpload({ configId }: { configId?: string }): Promis
     })
     if (!configuration) throw new UploadThingError({ code: 'NOT_FOUND' })
   }
+  // After the ownership check, so that a foreign configuration does not reveal the quota.
+  await checkFileQuota(owner, new Date())
   return { configId: configId ?? null, userId: owner.userId, ownerTokenHash: owner.tokenHash }
 }
 
-export async function completeUpload({ configId, userId, ownerTokenHash }: UploadMetadata, url: string) {
+// The previous crop goes to the deletion queue in the same transaction that replaces it.
+async function replaceCrop(
+  tx: Prisma.TransactionClient,
+  configId: string,
+  owner: { userId: string | null; tokenHash: string | null },
+  crop: { key: string; url: string },
+) {
+  // Locks the row so that simultaneous crops replace each other one at a time.
+  const [previous] = await tx.$queryRaw<{ croppedImageUrl: string | null; createdAt: Date }[]>`
+    SELECT "croppedImageUrl", "createdAt" FROM "Configuration" WHERE "id" = ${configId} FOR UPDATE
+  `
+  const { count } = await tx.configuration.updateMany({
+    where: { id: configId, ...editableWhere(owner) },
+    data: { croppedImageUrl: crop.url },
+  })
+  if (!previous || count === 0) throw new UploadThingError({ code: 'NOT_FOUND' })
+
+  const { croppedImageUrl, createdAt } = previous
+  if (croppedImageUrl === null) return
+  const parsed = parseFileUrl(croppedImageUrl)
+  if (parsed.kind === 'key' && parsed.key !== crop.key) {
+    await markFilesForDeletion(tx, [{ url: croppedImageUrl, createdAt }], new Date())
+  }
+}
+
+export async function completeUpload(
+  { configId, userId, ownerTokenHash }: UploadMetadata,
+  file: { key: string; url: string },
+): Promise<{ configId: string }> {
+  const { key, url } = file
+  // Registered before validating: a rejected or interrupted upload stays queued for deletion.
+  // A repeated notification leaves the existing row untouched.
+  await db.uploadedFile.createMany({
+    data: [{ key, ownerTokenHash, userId, deleteAfter: new Date(Date.now() + FILE_GRACE_MS) }],
+    skipDuplicates: true,
+  })
   let bytes: Uint8Array
   try {
     const response = await fetch(url)
@@ -45,19 +86,18 @@ export async function completeUpload({ configId, userId, ownerTokenHash }: Uploa
   }
   const { width, height } = dimensions
 
-  if (configId === null) {
-    const configuration = await db.configuration.create({
-      data: { userId, guestTokenHash: ownerTokenHash, imageUrl: url, width, height },
-      select: { id: true },
-    })
-    return { configId: configuration.id }
-  }
-
-  const owner = { userId, tokenHash: ownerTokenHash }
-  const { count } = await db.configuration.updateMany({
-    where: { id: configId, ...editableWhere(owner) },
-    data: { croppedImageUrl: url },
+  return db.$transaction(async tx => {
+    let savedId = configId
+    if (savedId === null) {
+      const configuration = await tx.configuration.create({
+        data: { userId, guestTokenHash: ownerTokenHash, imageUrl: url, width, height },
+        select: { id: true },
+      })
+      savedId = configuration.id
+    } else {
+      await replaceCrop(tx, savedId, { userId, tokenHash: ownerTokenHash }, { key, url })
+    }
+    await tx.uploadedFile.update({ where: { key }, data: { deleteAfter: null } })
+    return { configId: savedId }
   })
-  if (count === 0) throw new UploadThingError({ code: 'NOT_FOUND' })
-  return { configId }
 }
