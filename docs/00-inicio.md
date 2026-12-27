@@ -34,6 +34,7 @@ Configurador de fundas personalizadas: el usuario sube una imagen, la ajusta sob
 | E37 errores-y-carga, E38 tokens-y-componentes, E39 ci-y-readme | 4 | integrados (65a0993) | — (worktrees y ramas en pie hasta autorización) |
 | E40 privacidad-y-testimonios | 4b | integrado (21f1d3b) | — (worktree y rama en pie hasta autorización) |
 | E41 correcciones-revision-final | 4c | integrado (bee30d3) | Capturas renovadas (b04a135); después lote 5 |
+| E42 retencion-base | 5 · lote 0 | en curso (Sonnet, D9) | Auditar al entregar |
 
 E1 a E4 están integrados en `main`; E6 también (2026-11-25), ya publicado.
 

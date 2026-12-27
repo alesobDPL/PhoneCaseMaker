@@ -217,7 +217,7 @@ Una sola migración **aditiva**, junto a los índices de T5.1, para tocar `schem
 | `Order` | Índices `(userId, isPaid, createdAt)` y `configurationId` (T5.1), y `(isPaid, updated)` |
 | `UploadedFile` | `key` (PK), `ownerTokenHash?`, `userId?` (sin clave foránea), `createdAt`, `deleteAfter?`, `attempts` (0). Índices `(ownerTokenHash, createdAt)`, `(userId, createdAt)`, `createdAt` y `deleteAfter` |
 | `OrphanFile` | `key` (PK), `name`, `size`, `uploadedAt`, `firstSeenAt`, `lastSeenAt`, `keep` (falso) |
-| `RetentionRun` | `id`, `mode`, `startedAt`, `finishedAt?`, conteos enteros con valor 0, `errorCode?` |
+| `RetentionRun` | `id`, `mode`, `startedAt`, `finishedAt?`, conteos enteros con valor 0, `errorCodes[]` |
 
 Sin el relleno, todas las filas parecerían recién modificadas y la simulación no mostraría nada durante 30 días. Las ediciones hechas entre la migración y el despliegue no actualizan `updatedAt`; el paso por simulación da margen de sobra. No se rellena `UploadedFile`: los archivos antiguos se registran al marcarlos.
 
