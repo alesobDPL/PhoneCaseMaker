@@ -2,27 +2,28 @@
 
 [Volver al inicio](../../00-inicio.md) · [ADR-007](../../decisiones/ADR-007-retencion-y-borrado-de-archivos.md) · [ADR-004](../../decisiones/ADR-004-pedido-inmutable-en-monto-y-moneda.md) · [ADR-005](../../decisiones/ADR-005-configuracion-con-dueno-y-copia-en-pedido.md)
 
-Estado del spec: **Propuesto** (2026-12-27). No autoriza escribir el plan, implementar ni borrar nada.
+Estado del spec: **Aprobado** (2026-12-27), salvo las protecciones de § 6.1, redactadas después y **Propuestas** hasta confirmar el plan. No autoriza implementar ni borrar nada.
 
-**Aprobado** por el propietario (2026-12-27): que el lote 5 incluya la retención, es decir, borrar los pedidos sin pagar, las configuraciones anónimas y sus archivos tras 30 días. Todo lo demás de este documento es **Propuesto**, incluidos los supuestos de § 2.
+**Aprobado** por el propietario (2026-12-27): que el lote 5 incluya la retención, es decir, borrar los pedidos sin pagar, las configuraciones anónimas y sus archivos tras 30 días. El propietario respondió además las preguntas de § 2 ese mismo día. Aprobó también el mecanismo de ADR-007 con esas respuestas.
 
 ## 1. Intención
 
 La demo guarda sin límite imágenes, diseños y pedidos que nadie terminó. Se quiere borrar lo abandonado sin tocar nunca lo pagado, y que ningún archivo se quede en UploadThing cuando ya nada lo usa.
 
-- **Objetivos:** borrado diario automático; sin archivos huérfanos nuevos; límite de subidas que cuente también los recortes; `/privacy` dice lo que de verdad ocurre.
-- **No objetivos:** borrar pedidos pagados, usuarios o direcciones; borrar cuentas a petición; limpiar los huérfanos anteriores a este cambio; panel de administración de la retención.
+- **Objetivos:** borrado diario automático; sin archivos sueltos en UploadThing, ni nuevos ni antiguos; límite de subidas que cuente también los recortes; `/privacy` dice lo que de verdad ocurre.
+- **No objetivos:** borrar pedidos pagados, usuarios o direcciones; borrar cuentas a petición; panel de administración de la retención.
 - **Sería un fracaso:** borrar un pedido cobrado, un dato de muestra o un archivo que alguien todavía ve; o activar el borrado real sin haber visto antes qué se borraría.
 
-## 2. Supuestos que el propietario debe confirmar
+## 2. Respuestas del propietario (2026-12-27)
 
-| # | Supuesto (**Propuesto**) | Si la respuesta es no |
+| # | Tema | Respuesta |
 | --- | --- | --- |
-| S1 | También se borran los diseños **de usuarios con sesión** que no tengan ningún pedido, con el mismo plazo. Iniciar el pago asigna el diseño al usuario; sin esta regla, al borrar un pedido sin pagar su imagen quedaría para siempre | Se añade `userId: null` a la regla de § 4.2 y cambia el texto de `/privacy` |
-| S2 | Los 30 días cuentan desde la **última actividad**, no desde la creación | Se usa `createdAt`; se podría borrar un diseño editado ayer |
-| S3 | Cuota de subidas por hora, originales más recortes: 30 por visitante y 300 en total | Se cambian dos constantes |
-| S4 | El borrado real se activa tras 7 ejecuciones diarias simuladas correctas y con un sí específico | Se ajusta § 9 |
-| S5 | Los pedidos pagados, sus direcciones y las cuentas se conservan sin plazo, y `/privacy` lo dice | Necesita otro diseño |
+| S1 | Borrar también los diseños sin compra **de usuarios con sesión**, con el mismo plazo | Sí |
+| S2 | Contar los 30 días desde el **último uso**, no desde la creación | Sí |
+| S3 | Cuota por hora, originales más recortes: 30 por visitante y 300 en total | Sí |
+| S4 | Activar el borrado real solo tras 7 días de simulación sin errores, con los números a la vista, copia de la base y un sí aparte | Sí |
+| S5 | Conservar sin plazo lo pagado y las cuentas, y decirlo en `/privacy` | Sí |
+| S6 | Archivos sueltos de UploadThing que la base no conoce | **Borrarlos también.** Se recomendó dejarlos fuera; el propietario eligió lo contrario, avisado del riesgo si desarrollo usa la misma aplicación. Diseño en § 6.1 |
 
 ## 3. Punto de partida (código actual)
 
@@ -63,7 +64,8 @@ Un archivo se borra solo si está marcado en la tabla `UploadedFile` (§ 6), su 
 - Pedidos pagados, sus configuraciones, sus archivos y sus direcciones.
 - Datos de muestra (`isSample`, `/samples/…`).
 - Filas de `User`.
-- Archivos que la base de datos no conoce. **La tarea no usa `listFiles` para decidir borrados:** si la misma aplicación de UploadThing se usa en desarrollo o en otra base, sus archivos parecerían huérfanos.
+- Archivos que alguna fila de la base de producción referencia.
+- Archivos sueltos que no hayan pasado **todas** las protecciones de § 6.1.
 
 Las reglas valen igual con `DEMO_MODE` activado o no.
 
@@ -97,12 +99,12 @@ Tabla nueva `UploadedFile`: una fila por archivo que nuestra aplicación recibi�
 | Imagen válida y guardada en la configuración | En la misma transacción, `deleteAfter = null` |
 | Imagen rechazada, configuración ya no editable o corte a mitad | Nada más: la fila ya está marcada |
 | Recorte sustituido | En la misma transacción, con la configuración bloqueada (`SELECT … FOR UPDATE`), se marca la clave anterior |
-| Se borra un pedido o una configuración | En la misma transacción, se marcan las claves de sus imágenes (se crea la fila si el archivo es anterior a la tabla) |
+| Se borra un pedido o una configuración | En la misma transacción, se marcan las claves de sus imágenes (si el archivo es anterior a la tabla se crea la fila, con el `createdAt` del diseño o pedido para no gastar la cuota de esa hora) |
 
 - La espera de 1 hora cubre un pago que ya leyó la configuración con el recorte antiguo y aún no creó su pedido.
-- **Claves de archivos antiguos:** se extraen de `https://utfs.io/f/<clave>` y `https://<app>.ufs.sh/f/<clave>`. Cualquier otra URL se ignora.
+- **Claves de archivos antiguos:** se extraen de `https://utfs.io/f/<clave>` y `https://<app>.ufs.sh/f/<clave>`, además de las formas antiguas `https://uploadthing.com/f/<clave>` y `https://<host>/a/<app>/<clave>`. `/samples/…` se ignora. **Si la base contiene otra URL que no se sabe interpretar, no se borra ningún archivo** en esa ejecución (`unparsed_url`): podría ser la referencia de un archivo vivo.
 - `core.ts` pasa `{ key: file.key, url: file.ufsUrl }`. Absorbe la parte de T5.3 que toca `core.ts`, para no editar el archivo dos veces.
-- **Límite conocido:** si UploadThing nunca llega a llamar a `onUploadComplete`, el archivo no queda registrado.
+- Si UploadThing nunca llega a llamar a `onUploadComplete`, el archivo no queda registrado: lo recoge § 6.1.
 
 ### Orden y fallos parciales
 
@@ -113,6 +115,7 @@ En cada ejecución:
 1. **Archivos** vencidos (normalmente marcados el día anterior): comprobar referencias, llamar a `UTApi.deleteFiles` y borrar las filas.
 2. **Pedidos** borrables: una transacción corta por pedido.
 3. **Configuraciones** borrables: una transacción corta por configuración.
+4. **Archivos sueltos** (§ 6.1): inventario y, si procede, paso a la cola.
 
 | Fallo | Resultado |
 | --- | --- |
@@ -125,23 +128,57 @@ En cada ejecución:
 
 Vercel no reintenta y puede repetir u omitir una ejecución. No hace falta un bloqueo: todos los pasos son condicionales y repetirlos no cambia el resultado.
 
+### 6.1 Archivos sueltos que la base no conoce
+
+`UTApi.listFiles({ limit, offset })` devuelve `{ hasMore, files }` y, por archivo, `key`, `name`, `size`, `customId`, `status` y `uploadedAt` (número). **No dice de qué entorno viene cada uno.** Un archivo de desarrollo parece igual que uno huérfano, así que la seguridad depende de estas protecciones, todas obligatorias.
+
+**Un archivo es candidato** si su estado es `Uploaded`, su clave no está en `UploadedFile` ni la referencia ninguna configuración o pedido, su nombre no empieza por `nonprod__` y se subió hace más de 30 días. Esa antigüedad excluye las subidas en curso.
+
+**Marca de entorno.** Desde este cambio, toda subida hecha fuera de producción (`VERCEL_ENV !== 'production'`) recibe el prefijo `nonprod__` en el nombre, mediante `UTFiles` en el middleware de subida. Así, desarrollo y vistas previas quedan protegidos aunque compartan aplicación. Las subidas de desarrollo **anteriores** no llevan la marca: solo las protege la revisión de la lista.
+
+**Lista revisable.** Los candidatos se guardan en la tabla `OrphanFile`: clave, nombre, tamaño, fecha de subida, primera y última vez vistos, y `keep`. Se llena también en simulación. El propietario la consulta en Neon y marca `keep = true` en lo que quiera conservar:
+
+```sql
+SELECT "name", "size", "uploadedAt", "firstSeenAt", "keep",
+       'https://utfs.io/f/' || "key" AS "url"
+FROM "OrphanFile" ORDER BY "uploadedAt";
+```
+
+Los nombres de archivo los pone el usuario y pueden ser personales: solo están en esa tabla, nunca en los registros, y la fila desaparece al pasar a la cola o cuando el archivo ya no es candidato.
+
+**Borrado.** Solo con `RETENTION_MODE=delete`, en producción y con un segundo interruptor, `RETENTION_ORPHANS=delete`. Se toman como máximo 50 por ejecución, con `keep = false` y vistos por primera vez hace al menos 7 días. Se vuelve a comprobar que nada los referencia y pasan a `UploadedFile` con `deleteAfter = ahora`. Los borra la fase de archivos del día siguiente, que comprueba las referencias otra vez. **Hay una sola puerta de borrado en UploadThing.**
+
+**Si la base está vacía o apunta mal:**
+
+| Situación | Qué pasa |
+| --- | --- |
+| Base vacía o recién creada | No hay ninguna referencia: la fase se cancela (`reference_mismatch`) |
+| Base de otro entorno, o claves de otra aplicación | Se cancela si menos de la mitad de los archivos que la base referencia aparecen en el listado |
+| Base restaurada o cambiada por otra | Los archivos nuevos para ella tienen que esperar 7 días en la lista |
+| Fallan las consultas o el listado, o este no termina en 20 páginas de 1 000 | Se cancela la fase; no se guarda un inventario parcial |
+| `uploadedAt` no da una fecha entre 2020 y hoy | El archivo no es candidato |
+
+La documentación no dice si `uploadedAt` va en segundos o milisegundos: se aceptan ambas (menor que 10¹² son segundos). El orden del listado tampoco está documentado. Un archivo que se salte entre dos páginas solo retrasa su turno.
+
+**Coste conocido:** si producción se quedara sin ningún diseño ni pedido con archivos, la fase no limpiaría nada hasta que hubiera uno.
+
 ## 7. Programación y protección
 
 - `vercel.json` nuevo: `{ "crons": [{ "path": "/api/cron/retention", "schedule": "0 6 * * *" }] }`. En el plan Hobby se ejecuta una vez al día, en algún momento de esa hora (UTC), y solo en producción.
 - Ruta `src/app/api/cron/retention/route.ts`: `GET`, `dynamic = 'force-dynamic'`, `maxDuration = 60`. El middleware de idiomas ya excluye `/api`.
 - **Secreto:** `CRON_SECRET`, que Vercel envía como `Authorization: Bearer …`. Sin variable configurada, o si no coincide, responde 401 sin cuerpo útil y sin tocar la base. Se compara el hash SHA-256 de ambos valores con `timingSafeEqual`. El propietario lo genera y lo guarda en Vercel; `.env.example` lleva un valor ficticio.
 - **Respuesta:** 200 con el modo y los conteos; 500 si falló alguna fase.
-- **Límites por ejecución** (constantes en `src/config/retention.ts`): 100 pedidos borrados, 100 configuraciones y 200 archivos en llamadas de hasta 100. Presupuesto interno de 45 s: al agotarse no se empieza otro elemento. Los pedidos se recorren por páginas, de modo que los protegidos no impidan llegar a los siguientes.
+- **Límites por ejecución** (constantes en `src/config/retention.ts`): 100 pedidos borrados, 100 configuraciones y 200 archivos en llamadas de hasta 100, y 50 archivos sueltos pasados a la cola. Presupuesto interno de 45 s: al agotarse no se empieza otro elemento. Los pedidos se recorren por páginas, de modo que los protegidos no impidan llegar a los siguientes.
 
 ## 8. Simulación y registros
 
-`RETENTION_MODE` admite `dry-run` y `delete`. **Cualquier otro valor, o su ausencia, es simulación.** El borrado real exige además `VERCEL_ENV === 'production'`, para que una copia local de las variables no pueda borrar.
+`RETENTION_MODE` (y, para los archivos sueltos, `RETENTION_ORPHANS`) admite `dry-run` y `delete`. **Cualquier otro valor, o su ausencia, es simulación.** El borrado real exige además `VERCEL_ENV === 'production'`, para que una copia local de las variables no pueda borrar.
 
-- La simulación ejecuta las mismas consultas y las mismas comprobaciones de Stripe, que son de solo lectura. No borra filas ni archivos, no llama a `deleteFiles` y no cambia marcas ni intentos. Solo escribe su resumen.
+- La simulación ejecuta las mismas consultas y las mismas comprobaciones de Stripe, que son de solo lectura. No borra diseños, pedidos ni archivos, no llama a `deleteFiles` y no cambia marcas ni intentos. Solo escribe su resumen y el inventario `OrphanFile`.
 - Una configuración cuyos pedidos se borrarían todos en esa ejecución cuenta como candidata.
 - Las marcas de § 6 que hace la aplicación al subir archivos se escriben en ambos modos: marcar no es borrar.
 
-Tabla nueva `RetentionRun`, una fila por ejecución. Es necesaria porque Vercel Hobby conserva los registros solo 1 hora. Guarda el modo, el inicio, el fin, los conteos (candidatos, borrados, protegidos, fallidos) y un código de error. **Sin** correos, ids de usuario, URL, claves de archivo, hashes ni direcciones. El registro de consola lleva los mismos conteos; la única excepción es el `orderId` de un cobro sin conciliar (§ 5), igual que ya hace el webhook.
+Tabla nueva `RetentionRun`, una fila por ejecución. Es necesaria porque Vercel Hobby conserva los registros solo 1 hora. Guarda el modo, el inicio, el fin, los conteos (candidatos, borrados, protegidos, fallidos) y los códigos de error, entre ellos los de § 6.1. **Sin** correos, ids de usuario, URL, claves de archivo, hashes ni direcciones. El registro de consola lleva los mismos conteos; la única excepción es el `orderId` de un cobro sin conciliar (§ 5), igual que ya hace el webhook.
 
 ## 9. Paso a producción
 
@@ -149,21 +186,19 @@ Cada paso necesita un sí específico del propietario.
 
 1. Migración en producción, antes del código.
 2. `CRON_SECRET` en Vercel y despliegue en simulación. `/privacy` no cambia todavía: sigue siendo cierto que no hay borrado automático.
-3. Siete ejecuciones simuladas sin error. Claude presenta los conteos y explica cualquier número inesperado y cualquier `ordersBlocked`.
+3. Siete ejecuciones simuladas sin error. Claude presenta los conteos y explica cualquier número inesperado y cualquier `ordersBlocked`. El propietario revisa `OrphanFile` y marca lo que quiera conservar.
 4. Una copia manual (snapshot) en Neon. El plan gratuito incluye una, y su historial de restauración es de solo 6 horas. **Los archivos no se pueden recuperar.** La copia contiene los datos borrados: se elimina a los 7 días.
-5. En un mismo despliegue: `RETENTION_MODE=delete` y el texto nuevo de `/privacy`. En Vercel, cambiar una variable exige volver a desplegar.
+5. En un mismo despliegue: `RETENTION_MODE=delete`, `RETENTION_ORPHANS=delete` si el propietario aprobó la lista, y el texto nuevo de `/privacy`. En Vercel, cambiar una variable exige volver a desplegar.
 6. Revisar las dos primeras ejecuciones reales: filas el primer día, archivos el segundo.
 
 **Freno:** *Disable Cron Jobs* en Vercel detiene la tarea sin desplegar. Antes de cambiar de cuenta o de claves de Stripe hay que volver a simulación.
 
 ## 10. Texto de `/privacy`
 
-Sustituye a `retention.body` en el paso 5 de § 9 (con S1 y S5 confirmados):
+Sustituye a `retention.body` en el paso 5 de § 9:
 
 - **es:** «Los diseños sin compra y los pedidos sin pagar se borran automáticamente tras 30 días sin actividad; sus imágenes, normalmente uno o dos días después. Los pedidos de prueba pagados, con su nombre y direcciones, y tu cuenta (identificador y correo) se conservan mientras la demo esté en línea.»
 - **en:** "Designs without a purchase and unpaid orders are deleted automatically after 30 days without activity; their images, usually one or two days later. Paid test orders, with their name and addresses, and your account (user ID and email) are kept while the demo is online."
-
-Si S1 es no, «Los diseños sin compra» pasa a «Los diseños creados sin iniciar sesión».
 
 ## 11. Cuota de subidas
 
@@ -181,6 +216,7 @@ Una sola migración **aditiva**, junto a los índices de T5.1, para tocar `schem
 | `Configuration` | `updatedAt DateTime @default(now()) @updatedAt`; relleno `updatedAt = createdAt`; índices `createdAt` (T5.1) y `updatedAt` |
 | `Order` | Índices `(userId, isPaid, createdAt)` y `configurationId` (T5.1), y `(isPaid, updated)` |
 | `UploadedFile` | `key` (PK), `ownerTokenHash?`, `userId?` (sin clave foránea), `createdAt`, `deleteAfter?`, `attempts` (0). Índices `(ownerTokenHash, createdAt)`, `(userId, createdAt)`, `createdAt` y `deleteAfter` |
+| `OrphanFile` | `key` (PK), `name`, `size`, `uploadedAt`, `firstSeenAt`, `lastSeenAt`, `keep` (falso) |
 | `RetentionRun` | `id`, `mode`, `startedAt`, `finishedAt?`, conteos enteros con valor 0, `errorCode?` |
 
 Sin el relleno, todas las filas parecerían recién modificadas y la simulación no mostraría nada durante 30 días. Las ediciones hechas entre la migración y el despliegue no actualizan `updatedAt`; el paso por simulación da margen de sobra. No se rellena `UploadedFile`: los archivos antiguos se registran al marcarlos.
@@ -192,7 +228,8 @@ Sin el relleno, todas las filas parecerían recién modificadas y la simulación
 | **A. Vercel Cron + tabla de archivos (recomendada)** | Sin servicios nuevos; reintentos y cuota con una sola tabla; solo corre en producción | Una vez al día en Hobby; Vercel la llama función heredada (*legacy*) y anuncia su migración a Schedules, sin fecha en lo consultado |
 | B. Vercel Schedules | Historial, pausa y ejecución manual por tarea | En beta. La ruta sería la misma: se puede migrar cambiando `vercel.json` y conservando `GET` |
 | C. GitHub Actions programado | Independiente de Vercel | El secreto vive en dos sitios y depende del repositorio |
-| D. Sin tabla: comparar `listFiles` con la base | Encuentra también huérfanos antiguos | Puede borrar archivos de otro entorno; la documentación desaconseja usar `listFiles` como fuente principal |
+| D. Solo `listFiles` contra la base, sin registro ni lista | Una sola regla para todo | Un error de configuración borraría archivos vivos el primer día; no sirve para la cuota; la documentación desaconseja usarlo como fuente principal. Se usa solo como complemento, con § 6.1 |
+| F. No tocar los archivos sueltos | Sin riesgo para otros entornos | Quedan para siempre. Descartada por el propietario (S6) |
 | E. Borrar primero en UploadThing | No necesita cola | Un fallo intermedio deja diseños con la imagen rota |
 
 ## 14. Pruebas
@@ -207,10 +244,11 @@ Sin el relleno, todas las filas parecerían recién modificadas y la simulación
 - Carrera: el webhook marca pagado entre la selección y el borrado; el pago reutiliza el pedido entre ambos. El pedido sobrevive.
 - Archivo compartido entre un pedido borrado y otro pagado: no se borra.
 - `deleteFiles` falla y al día siguiente funciona; ejecución repetida; corte tras el borrado en UploadThing.
-- **La simulación deja idénticas todas las tablas salvo `RetentionRun` y no llama a `deleteFiles`.** Sus conteos coinciden con los de una ejecución real sobre los mismos datos.
+- **La simulación deja idénticas todas las tablas salvo `RetentionRun` y `OrphanFile` y no llama a `deleteFiles`.** Sus conteos coinciden con los de una ejecución real sobre los mismos datos.
+- Archivos sueltos: no son candidatos los referenciados, los registrados, los `nonprod__`, los de menos de 30 días, los que no están en `Uploaded` ni los de fecha imposible. No pasan a la cola con menos de 7 días en la lista, con `keep`, o sin el segundo interruptor. Se cancela con la base vacía, con menos de la mitad de referencias encontradas, con una URL que no se sabe interpretar o con un listado incompleto.
 - Límites y presupuesto de tiempo; más de 100 protegidos no bloquean a los siguientes.
 - Ruta: 401 sin secreto configurado, sin cabecera o con otro valor, y sin consultas a la base.
-- `RetentionRun` y los registros no contienen correos, URL, claves ni hashes.
+- `RetentionRun` y los registros no contienen nombres de archivo, correos, URL, claves ni hashes.
 - Subidas: rechazo marcado, recorte sustituido marcado, dos recortes simultáneos dejan una sola clave viva y cuota de recortes. Cambia el caso de `tests/integration/upload-quota.test.ts` que hoy fija que el recorte no consulta la cuota.
 - Migración en base limpia y con datos; `migrate diff` sin diferencias.
 
@@ -227,7 +265,8 @@ Sin el relleno, todas las filas parecerían recién modificadas y la simulación
 | Webhooks: hasta 3 días de reintentos en modo real, 3 intentos en unas horas en pruebas; reenvío manual hasta 30 días | [Webhooks de Stripe](https://docs.stripe.com/webhooks) |
 | `sessions.list` admite `created` y `status`; `status` es `complete`, `expired` u `open` | Tipos instalados, `stripe` 17.4.0 |
 | `deleteFiles(keys)` devuelve `{ success, deletedCount }`; `file.key` y `file.ufsUrl` existen y `file.url` está obsoleto | Tipos instalados, `uploadthing` 7.7.4 |
-| La especificación no fija un máximo de claves por llamada | [OpenAPI de UploadThing](https://api.uploadthing.com/openapi-spec.json) |
+| `listFiles` devuelve `hasMore` y, por archivo, `key`, `name`, `size`, `customId`, `status` y `uploadedAt`. `UTFiles` permite cambiar el nombre al subir | Tipos y código instalados, `uploadthing` 7.7.4, y [File Routes](https://docs.uploadthing.com/file-routes) |
+| `limit` admite hasta 100 000 y por defecto es 500. La especificación no fija un máximo de claves por llamada | [OpenAPI de UploadThing](https://api.uploadthing.com/openapi-spec.json) |
 | 2 GB gratuitos compartidos entre aplicaciones | [Precios de UploadThing](https://uploadthing.com/pricing) |
 | Neon Free: 6 horas de historial y 1 copia manual | [Planes de Neon](https://neon.com/docs/introduction/plans) |
 
@@ -236,13 +275,9 @@ Sin el relleno, todas las filas parecerían recién modificadas y la simulación
 - Qué responde `deleteFiles` ante una clave que ya no existe, sus límites de frecuencia y si hay un máximo real por llamada. Por eso las llamadas son de 100 como mucho. Se comprueba con un archivo de prueba, fuera de producción, antes de activar el borrado.
 - Cuánto tarda en dejar de servirse un archivo borrado (caché) y si lo borrado libera cuota de inmediato.
 - Cuánto tiempo conserva Stripe las sesiones antiguas en modo de prueba. Si una guardada ya no existe, el pedido se conserva.
-- El plan real de Vercel, Neon y UploadThing del proyecto, y si la aplicación de UploadThing se comparte con desarrollo. No se consultó ningún servicio.
+- La unidad de `uploadedAt`, el orden de `listFiles` y si los nombres con prefijo se conservan tal cual en el listado. Se comprueba con una subida de desarrollo antes de confiar en la marca.
+- El plan real de Vercel, Neon y UploadThing del proyecto, y si la aplicación de UploadThing se comparte con desarrollo u otro proyecto. No se consultó ningún servicio.
 
-## 16. Reparto orientativo para el plan
+## 16. Implementación
 
-1. **Base compartida:** migración con T5.1, `src/config/retention.ts` y extracción de claves.
-2. **Subidas y cuota:** `core.ts`, `handle-upload.ts` y `upload-quota.ts`; incluye la parte de T5.3 en `core.ts`.
-3. **Tarea de retención:** módulo en `src/lib/retention/`, ruta, `vercel.json`, `.env.example` y el cambio en `createCheckoutSession`.
-4. **Activación:** texto de `/privacy`, en un commit aparte que se despliega en el paso 5 de § 9.
-
-Las tareas 2 y 3 dependen de la 1 y no comparten archivos. Queda a criterio del implementador la organización interna del módulo y las consultas, siempre que cumplan § 4 a § 8.
+El reparto en tareas está en el [plan del lote 5](../plans/2026-12-27-lote-5-retencion-y-limpieza.md). Queda a criterio del implementador la organización interna de cada módulo y las consultas, siempre que cumplan § 4 a § 8.
