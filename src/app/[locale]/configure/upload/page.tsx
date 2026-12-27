@@ -117,6 +117,7 @@ const Page = () => {
                                 {...getRootProps({
                                     role: 'button',
                                     'aria-label': t('upload.dropzoneAria'),
+                                    'aria-describedby': isPending ? undefined : 'upload-formats',
                                     'aria-disabled': isBusy,
                                     // Keeps the keyboard position while an upload is running.
                                     tabIndex: 0,
@@ -148,7 +149,7 @@ const Page = () => {
                                 </div>
                             )}
 
-                            {isPending ? null : <p className='text-xs text-zinc-500'>{t('upload.supportedFormats')}</p>}
+                            {isPending ? null : <p id='upload-formats' className='text-xs text-zinc-500'>{t('upload.supportedFormats')}</p>}
                             </div>
                         )}
                     </Dropzone>

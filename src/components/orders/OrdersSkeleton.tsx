@@ -2,7 +2,7 @@ export function OrdersSkeleton({ label }: { label: string }) {
   return (
     <>
       <p id="orders-loading-label" className="sr-only">{label}</p>
-      <ul data-testid="orders-loading" aria-busy="true" aria-labelledby="orders-loading-label" className="space-y-3">
+      <ul data-testid="orders-loading" aria-labelledby="orders-loading-label" className="space-y-3">
         {[0, 1, 2].map((index) => (
           <li
             key={index}

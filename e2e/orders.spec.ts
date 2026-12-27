@@ -77,7 +77,7 @@ for (const { locale, browserLocale, common } of languages) {
     test('shows a loading skeleton during client navigation', async ({ page, createUser, signedInAs }) => {
       await signedInAs(await createUser())
       await withOrdersLoading(page, locale, common, async loading => {
-        await expect(loading).toHaveAttribute('aria-busy', 'true')
+        await expect(loading).not.toHaveAttribute('aria-busy')
         await expect(loading).toHaveAccessibleName(messages.loading)
       })
       await expect(page.getByTestId('orders-empty')).toBeVisible()

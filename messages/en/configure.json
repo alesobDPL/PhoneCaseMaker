@@ -8,7 +8,7 @@
     "orDragAndDrop": "or drag and drop",
     "supportedFormats": "PNG, JPG, JPEG, WEBP",
     "heading": "Upload your image",
-    "dropzoneAria": "Image upload area: click or drop a file here",
+    "dropzoneAria": "Click to upload or drag and drop",
     "progressAria": "Upload progress"
   },
   "uploadErrors": {

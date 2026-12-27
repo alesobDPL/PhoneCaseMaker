@@ -8,7 +8,7 @@
     "orDragAndDrop": "o arrastra y suelta el archivo",
     "supportedFormats": "PNG, JPG, JPEG, WEBP",
     "heading": "Sube tu imagen",
-    "dropzoneAria": "Zona para subir una imagen: haz clic o suelta un archivo aquí",
+    "dropzoneAria": "Haz clic para subir o arrastra y suelta el archivo",
     "progressAria": "Progreso de la subida"
   },
   "uploadErrors": {
