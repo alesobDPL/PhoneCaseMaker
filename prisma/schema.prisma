@@ -58,10 +58,13 @@ model Configuration{
   user            User? @relation(fields: [userId], references: [id], onDelete: SetNull)
   guestTokenHash  String?
   createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
   Order           Order[]
 
   @@index([userId])
   @@index([guestTokenHash, createdAt])
+  @@index([createdAt])
+  @@index([updatedAt])
 }
 
 
@@ -104,7 +107,9 @@ model Order{
   createdAt             DateTime @default(now())
   updated               DateTime @updatedAt
 
-
+  @@index([userId, isPaid, createdAt])
+  @@index([configurationId])
+  @@index([isPaid, updated])
 }
 
 
@@ -131,4 +136,51 @@ model BillingAddress{
   state       String?
   phoneNumber String?
   Orders       Order[]
+}
+
+/// Archivo recibido por la aplicación; con `deleteAfter` está en la cola de borrado (ADR-007).
+model UploadedFile{
+  key            String    @id
+  ownerTokenHash String?
+  userId         String?
+  createdAt      DateTime  @default(now())
+  deleteAfter    DateTime?
+  attempts       Int       @default(0)
+
+  @@index([ownerTokenHash, createdAt])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@index([deleteAfter])
+}
+
+/// Archivo suelto que la base no referencia, a la espera de revisión.
+model OrphanFile{
+  key         String   @id
+  name        String
+  size        Int
+  uploadedAt  DateTime
+  firstSeenAt DateTime
+  lastSeenAt  DateTime
+  keep        Boolean  @default(false)
+}
+
+/// Resumen de cada ejecución de la retención, sin datos personales.
+model RetentionRun{
+  id                     String    @id @default(cuid())
+  mode                   String
+  orphanMode             String
+  startedAt              DateTime
+  finishedAt             DateTime?
+  ordersEligible         Int       @default(0)
+  ordersDeleted          Int       @default(0)
+  ordersBlocked          Int       @default(0)
+  configurationsEligible Int       @default(0)
+  configurationsDeleted  Int       @default(0)
+  filesDue               Int       @default(0)
+  filesDeleted           Int       @default(0)
+  filesFailed            Int       @default(0)
+  filesStillReferenced   Int       @default(0)
+  orphansFound           Int       @default(0)
+  orphansQueued          Int       @default(0)
+  errorCodes             String[]  @default([])
 }
