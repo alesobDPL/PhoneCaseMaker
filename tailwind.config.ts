@@ -1,4 +1,3 @@
-import { transform } from "next/dist/build/swc"
 import type { Config } from "tailwindcss"
 
 const config = {
@@ -31,6 +30,7 @@ const config = {
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
+          hover: "hsl(var(--primary-hover))",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -101,7 +101,7 @@ const config = {
       animation: {
         marquee: 'marquee var(--marquee-duration) linear infinite',
         'fade-in': 'fade-in 0.5s linear forwards',
-        flashing:"fashing 1.4s infinite linear"
+        flashing:"flashing 1.4s infinite linear"
       },
     },
   },

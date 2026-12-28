@@ -1,0 +1,26 @@
+{
+  "title": "Privacidad de la demo",
+  "intro": "PhoneCaseMaker es un proyecto de portafolio, no una tienda real: no fabrica ni envía fundas. Usa datos inventados y no subas imágenes personales.",
+  "stored": {
+    "title": "Qué se guarda",
+    "images": "La imagen que subes, su recorte y las opciones de tu funda. Las imágenes se alojan en UploadThing y cualquiera que tenga su enlace puede verlas.",
+    "account": "Si inicias sesión, tu identificador y tu correo. El inicio de sesión lo gestiona Kinde.",
+    "orders": "Si inicias un pago, el pedido, aunque no lo termines. Si lo completas, también el nombre y las direcciones que escribas en Stripe. Esta aplicación no recibe el número de tu tarjeta."
+  },
+  "payments": {
+    "title": "Pagos",
+    "body": "Los pagos funcionan en modo de prueba. Usa la tarjeta de prueba indicada en la portada, nunca una real."
+  },
+  "cookies": {
+    "title": "Cookies",
+    "body": "Solo se usan las necesarias para recordar tu diseño (30 días), tu idioma y tu moneda (1 año) y tu sesión. No hay publicidad ni analítica."
+  },
+  "access": {
+    "title": "Quién lo ve",
+    "body": "Los demás visitantes no ven tus pedidos. Quien administra la demo sí puede verlos."
+  },
+  "retention": {
+    "title": "Cuánto tiempo",
+    "body": "Por ahora no hay un borrado automático de estos datos."
+  }
+}

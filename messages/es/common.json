@@ -41,14 +41,13 @@
       "preview": "Revisa tu pedido",
       "orders": "Mis pedidos",
       "thankYou": "Gracias por tu pedido",
-      "dashboard": "Panel de administración"
+      "dashboard": "Panel de administración",
+      "privacy": "Privacidad de la demo"
     }
   },
   "footer": {
     "copyright": "© {year} Todos los derechos reservados",
-    "terms": "Términos",
-    "privacy": "Privacidad",
-    "cookies": "Política de cookies"
+    "privacy": "Privacidad"
   },
   "steps": {
     "upload": {

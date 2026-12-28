@@ -1,0 +1,26 @@
+{
+  "title": "Demo privacy",
+  "intro": "PhoneCaseMaker is a portfolio project, not a real store: it does not make or ship cases. Use made-up data and do not upload personal images.",
+  "stored": {
+    "title": "What is stored",
+    "images": "The image you upload, its crop and your case options. Images are hosted on UploadThing, and anyone with their link can view them.",
+    "account": "If you sign in, your user ID and email. Sign-in is handled by Kinde.",
+    "orders": "If you start a payment, the order, even if you do not finish it. If you complete it, also the name and addresses you enter in Stripe. This application does not receive your card number."
+  },
+  "payments": {
+    "title": "Payments",
+    "body": "Payments run in test mode. Use the test card shown on the home page, never a real one."
+  },
+  "cookies": {
+    "title": "Cookies",
+    "body": "Only the cookies needed to remember your design (30 days), your language and currency (1 year) and your session are used. There are no ads or analytics."
+  },
+  "access": {
+    "title": "Who can see it",
+    "body": "Other visitors cannot see your orders. The demo administrator can."
+  },
+  "retention": {
+    "title": "How long",
+    "body": "For now, this data is not deleted automatically."
+  }
+}

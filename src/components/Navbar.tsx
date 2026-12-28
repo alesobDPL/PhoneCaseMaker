@@ -36,7 +36,7 @@ export default async function Navbar() {
             href="/"
             className="inline-flex min-h-touch min-w-touch items-center rounded-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {t.rich('brand', { accent: (part) => <span className="text-green-600">{part}</span> })}
+            {t.rich('brand', { accent: (part) => <span className="text-primary">{part}</span> })}
           </NavLink>
           <div className="hidden items-center gap-2 md:flex">
             {isSignedIn && <NavLink href="/orders" className={link}>{t('orders')}</NavLink>}

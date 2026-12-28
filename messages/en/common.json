@@ -41,14 +41,13 @@
       "preview": "Review your order",
       "orders": "My orders",
       "thankYou": "Thank you for your order",
-      "dashboard": "Admin dashboard"
+      "dashboard": "Admin dashboard",
+      "privacy": "Demo privacy"
     }
   },
   "footer": {
     "copyright": "© {year} All rights reserved",
-    "terms": "Terms",
-    "privacy": "Privacy Policy",
-    "cookies": "Cookie policy"
+    "privacy": "Privacy"
   },
   "steps": {
     "upload": {

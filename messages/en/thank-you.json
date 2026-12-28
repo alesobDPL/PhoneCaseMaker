@@ -13,5 +13,10 @@
   "finish": "Finish",
   "total": "Total",
   "shippingAddress": "Shipping address",
-  "viewOrders": "View my orders"
+  "viewOrders": "View my orders",
+  "signedOut": {
+    "title": "Sign in to view your order",
+    "description": "Use the account you made the purchase with.",
+    "signIn": "Sign in"
+  }
 }

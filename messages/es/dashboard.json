@@ -3,7 +3,7 @@
   "description": "Consulta los pedidos pagados y gestiona el estado de sus envíos.",
   "demo": {
     "title": "Modo demostración",
-    "description": "Los visitantes pueden ver los pedidos de ejemplo y sus propios pedidos pagados. Solo pueden actualizar sus propios pedidos. Los pedidos de ejemplo son de solo lectura para todos."
+    "description": "Los visitantes ven pedidos de ejemplo de solo lectura y sus propios pedidos pagados. Solo el administrador puede cambiar el estado de los pedidos reales."
   },
   "revenue": {
     "label": "Ingresos",
@@ -23,7 +23,8 @@
     },
     "sampleReadOnly": "Ejemplo · solo lectura",
     "customCase": "Funda personalizada",
-    "empty": "Todavía no hay pedidos pagados."
+    "empty": "Todavía no hay pedidos pagados.",
+    "limited": "Se muestran los {shown} pedidos más recientes de {total}. Los totales de arriba incluyen todos."
   },
   "statusSelect": {
     "label": "Estado del pedido",

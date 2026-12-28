@@ -8,9 +8,3 @@ export function snapshotFromConfiguration(config: SnapshotFields): OrderSnapshot
   if (!model || !color || !material || !finish || !imageUrl || !croppedImageUrl) return null
   return { model, color, material, finish, imageUrl, croppedImageUrl }
 }
-
-export function sameSnapshot(order: SnapshotFields, snapshot: OrderSnapshot): boolean {
-  return order.model === snapshot.model && order.color === snapshot.color
-    && order.material === snapshot.material && order.finish === snapshot.finish
-    && order.imageUrl === snapshot.imageUrl && order.croppedImageUrl === snapshot.croppedImageUrl
-}
