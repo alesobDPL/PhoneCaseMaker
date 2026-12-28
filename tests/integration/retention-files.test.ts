@@ -60,6 +60,11 @@ const uploadedKeys = async () =>
 const orphanKeys = async () =>
   (await db.orphanFile.findMany({ orderBy: { key: 'asc' } })).map(row => row.key)
 
+// Adelanta el reloj más allá del plazo de `context()`.
+function expireDeadline() {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000)
+}
+
 const requested = (store: ReturnType<typeof fakeStore>) =>
   store.deleteFiles.mock.calls.map(([keys]) => ([] as string[]).concat(keys))
 
@@ -223,7 +228,7 @@ describe('purgeFiles', () => {
 
     const result = await purgeFiles({ ...context(), deadline: Date.now() - 1, files })
 
-    expect(result).toEqual({ due: 1, deleted: 0, failed: 0, stillReferenced: 0 })
+    expect(result).toEqual({ due: 1, deleted: 0, failed: 0, stillReferenced: 0, errorCode: 'budget_exhausted' })
     expect(files.deleteFiles).not.toHaveBeenCalled()
     expect(await uploadedKeys()).toEqual(['vencida'])
   })
@@ -242,6 +247,51 @@ describe('purgeFiles', () => {
     expect(result).toEqual({ due: 2, deleted: 1, failed: 0, stillReferenced: 1 })
     expect(requested(files)).toEqual([['primera']])
     expect(await db.uploadedFile.findMany()).toMatchObject([{ key: 'segunda', deleteAfter: null }])
+  })
+
+  const manyKeys = Array.from({ length: 150 }, (_, i) => `nueva-${String(i).padStart(3, '0')}`)
+
+  it('con el plazo vencido entre dos grupos conserva lo borrado y lo anota', async () => {
+    await queue(manyKeys)
+    const files = fakeStore()
+    files.deleteFiles.mockImplementationOnce(async () => {
+      expireDeadline()
+      return { success: true, deletedCount: 100 }
+    })
+
+    const result = await purgeFiles({ ...context(), files })
+
+    expect(result).toEqual({
+      due: 150, deleted: 100, failed: 0, stillReferenced: 0, errorCode: 'budget_exhausted',
+    })
+    expect(await db.uploadedFile.count()).toBe(50)
+  })
+
+  it('no pierde files_unavailable si después vence el plazo', async () => {
+    await queue(manyKeys)
+    const files = fakeStore()
+    files.deleteFiles.mockImplementationOnce(async () => {
+      expireDeadline()
+      return { success: false, deletedCount: 0 }
+    })
+
+    const result = await purgeFiles({ ...context(), files })
+
+    expect(result).toEqual({
+      due: 150, deleted: 0, failed: 100, stillReferenced: 0, errorCode: 'files_unavailable',
+    })
+  })
+
+  it('si fallan las filas tras confirmar UploadThing, conserva deleted y anota unexpected', async () => {
+    await queue(['uno', 'dos'])
+    const failing = db.$extends({
+      query: { uploadedFile: { async deleteMany() { throw new Error('sin base') } } },
+    }) as unknown as PrismaClient
+
+    const result = await purgeFiles({ ...context(), db: failing, files: fakeStore() })
+
+    expect(result).toEqual({ due: 2, deleted: 2, failed: 0, stillReferenced: 0, errorCode: 'unexpected' })
+    expect(await uploadedKeys()).toEqual(['dos', 'uno'])
   })
 })
 
@@ -412,7 +462,7 @@ describe('reconcileOrphans', () => {
   const page = (files: Listed[], hasMore: boolean) => ({ files, hasMore })
 
   it.each([
-    ['la base está vacía', 'reference_mismatch', async () => {
+    ['la base está vacía', 'no_references', async () => {
       await db.configuration.deleteMany()
     }],
     ['solo aparece un tercio de las referencias', 'reference_mismatch', async () => {
@@ -460,10 +510,59 @@ describe('reconcileOrphans', () => {
       ...context(), deadline: Date.now() - 1, orphanMode: 'delete', files,
     })
 
-    expect(result).toEqual({ found: 0, queued: 0 })
+    expect(result).toEqual({ found: 0, queued: 0, errorCode: 'budget_exhausted' })
     expect(files.listFiles).not.toHaveBeenCalled()
     expect(await db.uploadedFile.count()).toBe(0)
   })
+
+  it('con solo imágenes de muestra avisa con no_references y no cambia nada', async () => {
+    await db.configuration.deleteMany()
+    await createConfiguration({ imageUrl: '/samples/case-1.png', croppedImageUrl: '/samples/case-1.png' })
+    await seedOrphan('suelto')
+    await queue(['en-cola'])
+    const orphans = await db.orphanFile.findMany()
+    const uploaded = await db.uploadedFile.findMany()
+
+    const result = await run(fakeStore([listed('suelto'), listed('nuevo')]))
+
+    expect(result).toEqual({ found: 0, queued: 0, errorCode: 'no_references' })
+    expect(await db.orphanFile.findMany()).toEqual(orphans)
+    expect(await db.uploadedFile.findMany()).toEqual(uploaded)
+  })
+
+  it('si el plazo corta el listado anota budget_exhausted y no cambia nada', async () => {
+    await seedOrphan('suelto')
+    const orphans = await db.orphanFile.findMany()
+    const files = fakeStore()
+    files.listFiles.mockImplementationOnce(async () => {
+      expireDeadline()
+      return page([anchor, listed('nuevo')], true)
+    })
+
+    const result = await run(files)
+
+    expect(result).toEqual({ found: 0, queued: 0, errorCode: 'budget_exhausted' })
+    expect(files.listFiles).toHaveBeenCalledTimes(1)
+    expect(await db.orphanFile.findMany()).toEqual(orphans)
+    expect(await db.uploadedFile.count()).toBe(0)
+  })
+
+  it.each(['delete', 'dry-run'] as const)(
+    'con el plazo vencido justo antes de la cola guarda el inventario y no encola (%s)', async mode => {
+      await seedOrphan('suelto')
+      // La consulta del inventario es la última antes de decidir el paso a la cola.
+      const racing = racingDb('OrphanFile', async () => expireDeadline())
+
+      const result = await reconcileOrphans({
+        ...context(mode), db: racing, orphanMode: mode,
+        files: fakeStore([anchor, listed('suelto'), listed('nuevo')]),
+      })
+
+      expect(result).toEqual({ found: 2, queued: 0, errorCode: 'budget_exhausted' })
+      expect(await orphanKeys()).toEqual(['nuevo', 'suelto'])
+      expect(await db.uploadedFile.count()).toBe(0)
+    },
+  )
 
   it('no encola un archivo que gana una referencia mientras corre la fase', async () => {
     await seedOrphan('suelto')

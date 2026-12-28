@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dynamic, GET, maxDuration } from '@/app/api/cron/retention/route'
+import { RUN_BUDGET_MS } from '@/config/retention'
 import { db } from '@/db'
 import { createConfiguration, resetDb } from '../helpers/db'
 
@@ -124,6 +125,56 @@ describe('GET /api/cron/retention', () => {
     expect(await response.json()).toMatchObject({
       mode: 'dry-run', configurationsEligible: 1, errorCodes: ['files_unavailable'],
     })
+  })
+
+  // Sin ninguna imagen subida referenciada: solo la muestra.
+  const seedSample = () =>
+    createConfiguration({ imageUrl: '/samples/case-1.png', croppedImageUrl: '/samples/case-1.png' })
+
+  it('responde 200 si el único código es el aviso no_references, sin tocar inventario ni cola', async () => {
+    await seedSample()
+    await db.uploadedFile.create({ data: { key: 'registrado' } })
+    const uploaded = await db.uploadedFile.findMany()
+
+    const response = await GET(request())
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ errorCodes: ['no_references'] })
+    expect(await db.orphanFile.count()).toBe(0)
+    expect(await db.uploadedFile.findMany()).toEqual(uploaded)
+  })
+
+  it('responde 500 si no_references llega con otro código', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.stubEnv('RETENTION_MODE', 'delete')
+    vi.stubEnv('VERCEL_ENV', 'production')
+    await seedSample()
+    await db.uploadedFile.create({ data: { key: 'vencido', deleteAfter: daysAgo(1) } })
+    fakes.deleteFiles.mockRejectedValue(new Error('sin servicio'))
+
+    const response = await GET(request())
+
+    expect(response.status).toBe(500)
+    expect(await response.json()).toMatchObject({ errorCodes: ['files_unavailable', 'no_references'] })
+  })
+
+  it('responde 500 si se agota el tiempo', async () => {
+    await seed()
+    fakes.listFiles.mockImplementation(async () => {
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + RUN_BUDGET_MS)
+      return {
+        files: [{
+          key: 'ancla', id: 'ancla', name: 'ancla.png', size: 10, customId: null, status: 'Uploaded',
+          uploadedAt: daysAgo(40).getTime(),
+        }],
+        hasMore: true,
+      }
+    })
+
+    const response = await GET(request())
+
+    expect(response.status).toBe(500)
+    expect(await response.json()).toMatchObject({ errorCodes: ['budget_exhausted'] })
   })
 
   it('es dinámica, dura como máximo 60 segundos y está programada una vez al día', () => {

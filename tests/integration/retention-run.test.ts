@@ -170,6 +170,37 @@ describe('runRetention', () => {
     expect(logged()).not.toContain('clave-en-el-error')
   })
 
+  it('una fase que falla a medias deja sus conteos, siguen las demás y lo registra una vez', async () => {
+    await anchor()
+    await abandonedOrder('uno')
+    await abandonedOrder('dos')
+    await queueFile('vencido')
+    let calls = 0
+    const failing = db.$extends({
+      query: {
+        order: {
+          async deleteMany({ args, query }) {
+            if (++calls === 2) throw new Error(url('clave-en-el-error'))
+            return query(args)
+          },
+        },
+      },
+    }) as unknown as PrismaClient
+    const files = fakeStore(['ancla', 'uno-original', 'uno-crop', 'dos-original', 'dos-crop', 'vencido', 'suelto'])
+
+    const result = await run({ db: failing, files })
+
+    const expected = {
+      ...noCounts, ordersEligible: 2, ordersDeleted: 1, configurationsEligible: 1, configurationsDeleted: 1,
+      filesDue: 1, filesDeleted: 1, orphansFound: 1, errorCodes: ['unexpected'],
+    }
+    expect(counts(result)).toEqual(expected)
+    expect(counts((await db.retentionRun.findUniqueOrThrow({ where: { id: result.id } })))).toEqual(expected)
+    expect(vi.mocked(console.error).mock.calls).toEqual([['Retention phase failed', { phase: 'orders' }]])
+    expect(logged()).not.toContain('clave-en-el-error')
+    expect(logged()).not.toContain('https://')
+  })
+
   it('no repite un código de error', async () => {
     await anchor()
     await queueFile('vencido')
@@ -196,7 +227,8 @@ describe('runRetention', () => {
 
     const result = await run({ files })
 
-    expect(counts(result)).toEqual({ ...noCounts, filesDue: 1, filesDeleted: 1 })
+    expect(counts(result)).toEqual(
+      { ...noCounts, filesDue: 1, filesDeleted: 1, errorCodes: ['budget_exhausted'] })
     expect(files.listFiles).not.toHaveBeenCalled()
     expect(await db.order.count()).toBe(1)
   })

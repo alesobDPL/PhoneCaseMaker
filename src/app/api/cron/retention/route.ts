@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { UTApi } from 'uploadthing/server'
 import { db } from '@/db'
 import { runRetention } from '@/lib/retention/run-retention'
+import { NOTICE_CODES } from '@/lib/retention/types'
 import { stripe } from '@/lib/stripe'
 
 export const dynamic = 'force-dynamic'
@@ -23,5 +24,6 @@ export async function GET(request: Request): Promise<Response> {
   const run = await runRetention({
     db, sessions: stripe.checkout.sessions, files: new UTApi(), env: process.env, now: new Date(),
   })
-  return Response.json(run, { status: run.errorCodes.length > 0 ? 500 : 200 })
+  const failed = run.errorCodes.some(code => !NOTICE_CODES.includes(code))
+  return Response.json(run, { status: failed ? 500 : 200 })
 }

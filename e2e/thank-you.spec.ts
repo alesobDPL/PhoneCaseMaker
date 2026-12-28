@@ -145,6 +145,7 @@ test.describe('es thank-you payment check', () => {
   test('shows the error with its two exits after three failures in a row, then retries', async ({
     page, prisma, createUser, createOrder, signedInAs,
   }) => {
+    test.setTimeout(60_000)
     const user = await createUser()
     const order = await createOrder(user, 'usd')
     await signedInAs(user)

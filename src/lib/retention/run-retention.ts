@@ -28,16 +28,21 @@ export async function runRetention({ db, sessions, files, env, now }: Dependenci
   const ctx = { db, now, mode, deadline: Date.now() + RUN_BUDGET_MS }
   const errorCodes = new Set<RetentionErrorCode>()
 
-  // Una fase que lanza no detiene a las demás. El error no se registra: podría incluir claves o URL.
-  async function runPhase<T extends object>(phase: string, run: () => Promise<T>): Promise<T | undefined> {
+  // Una fase que falla no detiene a las demás. El error no se registra: podría incluir claves o URL.
+  async function runPhase<T extends { errorCode?: RetentionErrorCode }>(
+    phase: string, run: () => Promise<T>,
+  ): Promise<T | undefined> {
+    let result: T | undefined
+    let errorCode: RetentionErrorCode | undefined
     try {
-      const result = await run()
-      if ('errorCode' in result && result.errorCode) errorCodes.add(result.errorCode as RetentionErrorCode)
-      return result
+      result = await run()
+      errorCode = result.errorCode
     } catch {
-      errorCodes.add('unexpected')
-      console.error('Retention phase failed', { phase })
+      errorCode = 'unexpected'
     }
+    if (errorCode) errorCodes.add(errorCode)
+    if (errorCode === 'unexpected') console.error('Retention phase failed', { phase })
+    return result
   }
 
   const due = await runPhase('files', () => purgeFiles({ ...ctx, files }))
