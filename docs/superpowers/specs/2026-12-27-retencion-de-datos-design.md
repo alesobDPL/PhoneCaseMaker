@@ -194,7 +194,7 @@ Tabla nueva `RetentionRun`, una fila por ejecución. Es necesaria porque Vercel 
 - `errorCodes` guarda también el aviso `no_references`; no hay columna nueva. Se añaden dos códigos: `no_references` y `budget_exhausted`.
 - **Conteos parciales.** Si una fase lanza a medias, la fila guarda lo que ya había contado, junto con `unexpected`. `filesDeleted` cuenta lo que UploadThing confirmó, aunque después falle el borrado de sus filas. Si se corta la función entera, `finishedAt` queda nulo y los conteos, en 0.
 
-### 8.1. Vigilancia: `/api/health` (**Propuesto**, 2026-12-27, encargo E52)
+### 8.1. Vigilancia: `/api/health` (**Aprobado** 2026-12-27, encargo E52)
 
 `GET` público y de solo lectura para un monitor externo. Consulta `RetentionRun`, lo que prueba a la vez la base, y responde solo dos datos:
 
