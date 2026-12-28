@@ -9,3 +9,6 @@ export const RUN_BUDGET_MS = 45_000
 export const RUN_LIMITS = { orders: 100, configurations: 100, files: 200, fileBatch: 100, orphans: 50 }
 export const STRIPE_SESSION_LIMIT = 2_000
 export const FILE_LISTING = { pageSize: 1_000, maxPages: 20 }
+// La limpieza corre una vez al día, entre las 06:00 y las 06:59 UTC, y Vercel puede omitir alguna:
+// con un día omitido pueden pasar casi 49 h.
+export const RETENTION_STALE_MS = 50 * 3_600_000
